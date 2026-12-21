@@ -1,5 +1,5 @@
 ﻿#define MyAppName "Salaat Guide"
-#define MyAppVersion "1.0.1"
+#include "..\build\gen\version.iss"
 #define MyAppPublisher "Ikhlasulov"
 #define MyAppURL "https://github.com/ikhlasulov/salaat-guide"
 #define MyAppExeName "SalaatGuide.exe"
@@ -25,7 +25,7 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma
 SolidCompression=yes
 LicenseFile=..\LICENSE
-VersionInfoVersion=1.0.1.0
+VersionInfoVersion={#MyAppVersionComma}
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} Setup
 VersionInfoProductName={#MyAppName}

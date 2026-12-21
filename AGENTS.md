@@ -48,7 +48,7 @@ Maktaba (`../maktaba`).
   `src/settings.*`, `src/json.*`, `src/util.*`.
 - UI: `src/mainwindow.*`, `src/dialogs.*`, `src/app.rc`, `src/resource.h`.
 - Тесты: `tests/test_guide.cpp` → `build/test_guide.exe`; ожидается
-  `6701 passed, 0 failed`.
+  `6715 passed, 0 failed`.
 - Smoke-тест `test-wine.sh` пишет скриншоты в `tests/out/` (вне git).
 - Правила интерфейса — в `IMPORTANT.md`: структура «меню → тулбар → дерево
   навигации слева + белая страница справа → статусбар», только стандартные
@@ -56,3 +56,13 @@ Maktaba (`../maktaba`).
   иллюстрации — контентные картинки в стандартных `STATIC`/`ImageList`.
 - Иконка приложения: `src/assets/app-icon.png` → `src/assets/app.ico`
   (`python3 tools/make_icon.py`, нужен Pillow на хосте).
+
+
+## Общая база
+
+Модули `json`, `atomic_file`, `text_util` (и `search_text` в quran/isnad)
+лежат в `third_party/win32-common/src` и синхронизируются из соседнего
+репозитория `../win32-common` командой `python3 ../win32-common/tools/sync_common.py`.
+Не редактируйте копии внутри `third_party/win32-common` вручную.
+Версия приложения берётся из `VERSION`; `tools/gen_version.py` генерирует
+`build/gen/version.h`, `version.rc`, `version.iss` и манифест.

@@ -137,6 +137,10 @@ public:
     bool loadImageRgba(const std::string &key, int &width, int &height,
                        std::vector<unsigned char> &rgba,
                        std::string *error = nullptr) const;
+    // Same lookup without copying the decoded RGBA buffer.
+    const std::vector<unsigned char> *loadImageRgbaView(
+        const std::string &key, int &width, int &height,
+        std::string *error = nullptr) const;
 
     // Looks up a dotted i18n key such as "namaz.fajr_name".
     std::string text(const std::string &key,

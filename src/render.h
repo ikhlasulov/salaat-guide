@@ -75,7 +75,7 @@ TextDocument scaleDocument(const TextDocument &doc, double factor);
 // fits into the visible client area without a scrollbar.
 bool applyFittedDocument(HWND richEdit, const TextDocument &doc,
                          const std::wstring &systemFace,
-                         double minScale = 0.56);
+                         double minScale = 0.25);
 
 // Document builders for every view of the guide.
 TextDocument buildPrayerDetailDocument(const PrayerInfo &prayer);

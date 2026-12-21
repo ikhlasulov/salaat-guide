@@ -172,7 +172,7 @@ make test
 ./test-wine.sh
 ```
 
-Ожидаемый результат: `6701 passed, 0 failed`. `./test-wine.sh` запускает те
+Ожидаемый результат: `6715 passed, 0 failed`. `./test-wine.sh` запускает те
 же тесты под Wine и открывает приложение в Wine/Xvfb, сохраняя скриншоты в
 `tests/out/` (`app.png`, `step.png`, `step2.png`, `jalsa.png`, `wudu.png`,
 `positions.png`, `about.png`, `formulas.png`, `surahs.png`, `finish.png`,

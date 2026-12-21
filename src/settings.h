@@ -27,7 +27,7 @@ struct AppSettings {
     bool windowMaximized = false;
 
     bool load(const std::wstring &path);
-    bool save(const std::wstring &path) const;
+    bool save(const std::wstring &path, std::wstring *error = nullptr) const;
     void clamp();
 };
 

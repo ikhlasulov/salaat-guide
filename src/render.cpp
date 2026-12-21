@@ -253,12 +253,32 @@ bool applyFittedDocument(HWND richEdit, const TextDocument &doc,
         return firstLine == 0;
     };
     if (minScale > 1.0) minScale = 1.0;
-    if (minScale < 0.4) minScale = 0.4;
-    for (double factor = 1.0; factor >= minScale - 1e-9; factor -= 0.04) {
+    if (minScale < 0.25) minScale = 0.25;
+    double lastApplied = -1.0;
+    auto tryFactor = [&](double factor) {
         applyTextDocument(richEdit, scaleDocument(doc, factor), systemFace);
-        if (fits()) return true;
+        lastApplied = factor;
+        return fits();
+    };
+    if (tryFactor(1.0)) return true;
+    double lo = minScale;
+    double hi = 1.0;
+    double best = -1.0;
+    for (int iteration = 0; iteration < 6; ++iteration) {
+        const double mid = (lo + hi) * 0.5;
+        if (tryFactor(mid)) {
+            best = mid;
+            lo = mid;
+        } else {
+            hi = mid;
+        }
     }
-    return false;
+    if (best > 0.0) {
+        if (lastApplied != best) tryFactor(best);
+        return true;
+    }
+    if (lastApplied != minScale) tryFactor(minScale);
+    return fits();
 }
 
 TextDocument buildPrayerDetailDocument(const PrayerInfo &prayer) {

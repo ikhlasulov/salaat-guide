@@ -335,6 +335,8 @@ bool GuideData::loadFromJson(const std::string &json, std::string *error) {
     }
 
     m_imageCache.clear();
+    m_quoteArabic.clear();
+    m_surahArabic.clear();
     m_images.clear();
     m_prayers.clear();
     m_positions.clear();
@@ -527,37 +529,37 @@ std::string GuideData::quoteArabic(const std::string &key) const {
     return it == m_quoteArabic.end() ? std::string() : it->second;
 }
 
-bool GuideData::loadImageRgba(const std::string &key, int &width, int &height,
-                              std::vector<unsigned char> &rgba,
-                              std::string *error) const {
+const std::vector<unsigned char> *GuideData::loadImageRgbaView(
+    const std::string &key, int &width, int &height,
+    std::string *error) const {
     auto cached = m_imageCache.find(key);
     if (cached != m_imageCache.end()) {
         width = cached->second.width;
         height = cached->second.height;
-        rgba = cached->second.rgba;
-        return true;
+        return &cached->second.rgba;
     }
     const ImageAsset *asset = image(key);
     if (!asset) {
         if (error) *error = "image not found: " + key;
-        return false;
+        return nullptr;
     }
     std::string raw;
     if (!loadZlibResource(nullptr, asset->resource, raw, error)) {
-        return false;
+        return nullptr;
     }
     if (raw.size() < 12 || std::memcmp(raw.data(), "SGIM", 4) != 0) {
         if (error) *error = "bad image header: " + key;
-        return false;
+        return nullptr;
     }
     const unsigned char *bytes =
         reinterpret_cast<const unsigned char *>(raw.data());
     const int w = static_cast<int>(readLe32(bytes + 4));
     const int h = static_cast<int>(readLe32(bytes + 8));
-    const size_t expected = 12u + static_cast<size_t>(w) * static_cast<size_t>(h) * 4u;
+    const size_t expected =
+        12u + static_cast<size_t>(w) * static_cast<size_t>(h) * 4u;
     if (w <= 0 || h <= 0 || raw.size() != expected) {
         if (error) *error = "bad image size: " + key;
-        return false;
+        return nullptr;
     }
     CachedImage entry;
     entry.width = w;
@@ -565,8 +567,20 @@ bool GuideData::loadImageRgba(const std::string &key, int &width, int &height,
     entry.rgba.assign(bytes + 12, bytes + raw.size());
     width = w;
     height = h;
-    rgba = entry.rgba;
-    m_imageCache[key] = std::move(entry);
+    auto inserted = m_imageCache.emplace(key, std::move(entry));
+    return &inserted.first->second.rgba;
+}
+
+bool GuideData::loadImageRgba(const std::string &key, int &width, int &height,
+                              std::vector<unsigned char> &rgba,
+                              std::string *error) const {
+    int w = 0, h = 0;
+    const std::vector<unsigned char> *view =
+        loadImageRgbaView(key, w, h, error);
+    if (!view) return false;
+    width = w;
+    height = h;
+    rgba = *view;
     return true;
 }
 

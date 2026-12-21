@@ -49,8 +49,8 @@ void AppSettings::clamp() {
     lastWuduStep = std::clamp(lastWuduStep, 0, 8);
     lastPosition = std::clamp(lastPosition, 0, 7);
     lastArticle = std::clamp(lastArticle, 0, 5);
-    windowW = std::max(1000, windowW);
-    windowH = std::max(700, windowH);
+    windowW = std::max(860, windowW);
+    windowH = std::max(560, windowH);
 }
 
 Json settingsToJson(const AppSettings &s) {
@@ -125,6 +125,6 @@ bool AppSettings::load(const std::wstring &path) {
     return true;
 }
 
-bool AppSettings::save(const std::wstring &path) const {
-    return writeFileAtomicUtf8(path, settingsToJson(*this).dump(2));
+bool AppSettings::save(const std::wstring &path, std::wstring *error) const {
+    return writeFileAtomicUtf8(path, settingsToJson(*this).dump(2), error);
 }

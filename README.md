@@ -171,7 +171,7 @@ make test
 ./test-wine.sh
 ```
 
-Expected result: `6701 passed, 0 failed`. `./test-wine.sh` runs the same tests
+Expected result: `6715 passed, 0 failed`. `./test-wine.sh` runs the same tests
 under Wine and launches the application in Wine/Xvfb, writing screenshots to
 `tests/out/` (`app.png`, `step.png`, `step2.png`, `jalsa.png`, `wudu.png`,
 `positions.png`, `about.png`, `formulas.png`, `surahs.png`, `finish.png`,

@@ -3,6 +3,7 @@
 #include "images.h"
 #include "resource.h"
 #include "util.h"
+#include "version.h"
 
 #include <commctrl.h>
 #include <richedit.h>
@@ -23,7 +24,7 @@
 namespace {
 
 const wchar_t *const kWindowTitle = L"Salaat Guide — Намаз";
-const wchar_t *const kAppVersion = L"1.0.1";
+const wchar_t *const kAppVersion = APP_VERSION;
 
 std::wstring controlText(HWND control) {
     if (!control) return {};
@@ -140,7 +141,7 @@ bool MainWindow::create(int showCommand) {
     const HICON smallIcon = static_cast<HICON>(LoadImageW(
         m_instance, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON,
         GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON),
-        LR_DEFAULTCOLOR));
+        LR_DEFAULTCOLOR | LR_SHARED));
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
@@ -159,29 +160,28 @@ bool MainWindow::create(int showCommand) {
     HMENU menu = LoadMenuW(m_instance, MAKEINTRESOURCEW(IDR_MAINMENU));
 
     HDC screen = GetDC(nullptr);
-    const int screenDpi = screen ? GetDeviceCaps(screen, LOGPIXELSX) : 96;
-    int width = MulDiv(m_settings->windowW, screenDpi > 0 ? screenDpi : 96, 96);
-    int height =
-        MulDiv(m_settings->windowH, screenDpi > 0 ? screenDpi : 96, 96);
+    int screenDpi = screen ? GetDeviceCaps(screen, LOGPIXELSX) : 96;
+    if (screen) ReleaseDC(nullptr, screen);
+    if (screenDpi < 72 || screenDpi > 480) screenDpi = 96;
+    int width = MulDiv(m_settings->windowW, screenDpi, 96);
+    int height = MulDiv(m_settings->windowH, screenDpi, 96);
     int x = CW_USEDEFAULT;
     int y = CW_USEDEFAULT;
-    if (m_settings->windowSaved && m_settings->windowW >= 1000
-        && m_settings->windowH >= 700) {
-        width = m_settings->windowW;
-        height = m_settings->windowH;
-        RECT proposed{m_settings->windowX, m_settings->windowY,
-                      m_settings->windowX + width,
-                      m_settings->windowY + height};
+    if (m_settings->windowSaved && m_settings->windowW >= 860
+        && m_settings->windowH >= 560) {
+        const int savedX = MulDiv(m_settings->windowX, screenDpi, 96);
+        const int savedY = MulDiv(m_settings->windowY, screenDpi, 96);
+        RECT proposed{savedX, savedY, savedX + width, savedY + height};
         HMONITOR monitor = MonitorFromRect(&proposed, MONITOR_DEFAULTTONEAREST);
         MONITORINFO info{};
         info.cbSize = sizeof(info);
         if (monitor && GetMonitorInfoW(monitor, &info)) {
             RECT visible{};
             IntersectRect(&visible, &proposed, &info.rcWork);
-            if ((visible.right - visible.left) >= 140
-                && (visible.bottom - visible.top) >= 90) {
-                x = m_settings->windowX;
-                y = m_settings->windowY;
+            if ((visible.right - visible.left) >= MulDiv(200, screenDpi, 96)
+                && (visible.bottom - visible.top) >= MulDiv(120, screenDpi, 96)) {
+                x = savedX;
+                y = savedY;
             } else {
                 x = info.rcWork.left
                     + std::max(0, static_cast<int>(
@@ -193,11 +193,10 @@ bool MainWindow::create(int showCommand) {
                           / 2));
             }
         } else {
-            x = m_settings->windowX;
-            y = m_settings->windowY;
+            x = savedX;
+            y = savedY;
         }
     }
-    if (screen) ReleaseDC(nullptr, screen);
 
     m_hwnd = CreateWindowExW(
         0, className(), kWindowTitle, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, x,
@@ -355,9 +354,21 @@ void MainWindow::onDestroy() {
 void MainWindow::onSize(int width, int height) {
     (void)width;
     (void)height;
+    m_deferTextFit = true;
     layout();
+    SetTimer(m_hwnd, 2, 180, nullptr);
     RedrawWindow(m_hwnd, nullptr, nullptr,
                  RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+}
+
+void MainWindow::fitActivePlayerText() {
+    if (m_deferTextFit) return;
+    if (m_page == PageKind::Prayer) {
+        applyPlayerText(m_player, true);
+    } else if (m_page == PageKind::Wudu) {
+        applyPlayerText(m_wudu, false);
+    }
+    updateStatusBar();
 }
 
 HWND MainWindow::createStatic(int id, const wchar_t *text, DWORD style) {
@@ -969,8 +980,12 @@ void MainWindow::applyPlayerText(PlayerUi &ui, bool prayerPlayer) {
         + std::to_string(rc.bottom - rc.top);
     auto it = m_playerTextKeys.find(ui.text);
     if (it != m_playerTextKeys.end() && it->second == key) return;
-    applyFittedDocument(ui.text, doc, m_systemFace);
+    if (m_deferTextFit) return;
+    const bool fitted = applyFittedDocument(ui.text, doc, m_systemFace);
+    ShowScrollBar(ui.text, SB_VERT, fitted ? FALSE : TRUE);
+    m_playerOverflow = !fitted;
     m_playerTextKeys[ui.text] = key;
+    updateStatusBar();
 }
 
 void MainWindow::layoutPlayer(const RECT &inner, PlayerUi &ui,
@@ -1185,8 +1200,8 @@ void MainWindow::layout() {
     }
     if (dc) ReleaseDC(m_hwnd, dc);
 
-    m_minTrackWidth = sx(1000);
-    m_minTrackHeight = sx(700);
+    m_minTrackWidth = sx(860);
+    m_minTrackHeight = sx(560);
     updateStatusBar();
 }
 
@@ -1225,9 +1240,10 @@ void MainWindow::populatePositionsList() {
         int imageIndex = -1;
         if (m_positionImageList) {
             int w = 0, h = 0;
-            std::vector<unsigned char> rgba;
-            if (m_guide->loadImageRgba(positions[i].imageKey, w, h, rgba)) {
-                HBITMAP bmp = createAlphaBitmap(rgba, w, h, thumb, thumb);
+            const std::vector<unsigned char> *rgba =
+                m_guide->loadImageRgbaView(positions[i].imageKey, w, h);
+            if (rgba) {
+                HBITMAP bmp = createAlphaBitmap(*rgba, w, h, thumb, thumb);
                 if (bmp) {
                     imageIndex = ImageList_Add(m_positionImageList, bmp, nullptr);
                     DeleteObject(bmp);
@@ -1467,10 +1483,11 @@ void MainWindow::setImageBitmap(HWND control, const std::string &key) {
     ImageSlot &slot = m_imageSlots[control];
     if (slot.key == key && slot.width == w && slot.height == h) return;
     int srcW = 0, srcH = 0;
-    std::vector<unsigned char> rgba;
-    if (!m_guide->loadImageRgba(key, srcW, srcH, rgba)) return;
-    HBITMAP bmp =
-        createCompositeBitmap(rgba, srcW, srcH, w, h, GetSysColor(COLOR_WINDOW));
+    const std::vector<unsigned char> *rgba =
+        m_guide->loadImageRgbaView(key, srcW, srcH);
+    if (!rgba) return;
+    HBITMAP bmp = createCompositeBitmap(*rgba, srcW, srcH, w, h,
+                                        GetSysColor(COLOR_WINDOW));
     if (!bmp) return;
     HBITMAP old = reinterpret_cast<HBITMAP>(SendMessageW(
         control, STM_SETIMAGE, IMAGE_BITMAP, reinterpret_cast<LPARAM>(bmp)));
@@ -1611,6 +1628,9 @@ void MainWindow::focusPageDefault() {
 }
 
 void MainWindow::refreshActivePage() {
+    if (m_hwnd) KillTimer(m_hwnd, 2);
+    m_deferTextFit = false;
+    m_playerOverflow = false;
     updatePageVisibility();
     layout();
     updateToolbar();
@@ -1767,6 +1787,10 @@ void MainWindow::updateStatusBar() {
         text = L"Короткие суры · "
             + std::to_wstring(m_guide->surahs().size()) + L" суры";
         break;
+    }
+    if (m_playerOverflow
+        && (m_page == PageKind::Prayer || m_page == PageKind::Wudu)) {
+        text += L" · текст не поместился полностью — включена прокрутка";
     }
     SendMessageW(m_status, SB_SETTEXTW, 0,
                  reinterpret_cast<LPARAM>(text.c_str()));
@@ -2050,7 +2074,13 @@ void MainWindow::executeCommand(int id) {
 
 void MainWindow::saveSettings() {
     if (!m_settings || m_settingsPath.empty()) return;
-    m_settings->save(m_settingsPath);
+    std::wstring error;
+    if (m_settings->save(m_settingsPath, &error)) return;
+    const std::wstring message =
+        L"Не удалось сохранить параметры:\n" + m_settingsPath + L"\n\n"
+        + error;
+    MessageBoxW(m_hwnd, message.c_str(), kWindowTitle,
+                MB_OK | MB_ICONERROR);
 }
 
 void MainWindow::saveWindowState() {
@@ -2072,12 +2102,13 @@ void MainWindow::saveWindowState() {
     }
     const int width = rect.right - rect.left;
     const int height = rect.bottom - rect.top;
-    if (width >= 1000 && height >= 700) {
+    const int dpi = m_dpi > 0 ? m_dpi : 96;
+    if (MulDiv(width, 96, dpi) >= 860 && MulDiv(height, 96, dpi) >= 560) {
         m_settings->windowSaved = true;
-        m_settings->windowX = rect.left;
-        m_settings->windowY = rect.top;
-        m_settings->windowW = width;
-        m_settings->windowH = height;
+        m_settings->windowX = MulDiv(rect.left, 96, dpi);
+        m_settings->windowY = MulDiv(rect.top, 96, dpi);
+        m_settings->windowW = MulDiv(width, 96, dpi);
+        m_settings->windowH = MulDiv(height, 96, dpi);
         m_settings->windowMaximized = maximized;
     }
     switch (m_page) {
@@ -2255,6 +2286,19 @@ LRESULT MainWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_SIZE:
         onSize(LOWORD(lParam), HIWORD(lParam));
         return 0;
+    case WM_EXITSIZEMOVE:
+        KillTimer(m_hwnd, 2);
+        m_deferTextFit = false;
+        fitActivePlayerText();
+        return 0;
+    case WM_TIMER:
+        if (wParam == 2) {
+            KillTimer(m_hwnd, 2);
+            m_deferTextFit = false;
+            fitActivePlayerText();
+            return 0;
+        }
+        break;
     case WM_GETMINMAXINFO: {
         auto *info = reinterpret_cast<MINMAXINFO *>(lParam);
         info->ptMinTrackSize.x = m_minTrackWidth;

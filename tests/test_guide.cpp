@@ -1,6 +1,6 @@
 #include "../src/guide.h"
 #include "../src/images.h"
-#include "../src/json.h"
+#include "json.h"
 #include "../src/render.h"
 #include "../src/settings.h"
 #include "../src/util.h"
@@ -76,6 +76,13 @@ void testUtilAndJson() {
     std::string error;
     CHECK(Json::parse("{broken", &error).isNull());
     CHECK(!error.empty());
+    CHECK(Json::parse("01", &error).isNull());
+    CHECK(Json::parse("0x10", &error).isNull());
+    CHECK(Json::parse("1e999", &error).isNull());
+    CHECK(Json::parse("\"\\uD800\"", &error).isNull());
+    Json big = Json::parse("1e20", &error);
+    CHECK(big.asInt(7) == 7);
+    CHECK(big.asInt64(9) == 9);
 }
 
 void testSettings() {
@@ -144,7 +151,7 @@ void testSettings() {
     CHECK(loaded.lastWuduStep == 8);
     CHECK(loaded.lastPosition == 7);
     CHECK(loaded.lastArticle == 0);
-    CHECK(loaded.windowW == 1000 && loaded.windowH == 700);
+    CHECK(loaded.windowW == 860 && loaded.windowH == 560);
 
     // Migrate settings from the first tab-based layout.
     settingsFromJson(Json::parse(
@@ -487,6 +494,13 @@ void testGuideData(const GuideData &guide) {
     int badW = 0, badH = 0;
     std::vector<unsigned char> badRgba;
     CHECK(!guide.loadImageRgba("education/missing", badW, badH, badRgba));
+    int viewW = 0, viewH = 0;
+    const std::vector<unsigned char> *view1 =
+        guide.loadImageRgbaView("education/takbir", viewW, viewH);
+    const std::vector<unsigned char> *view2 =
+        guide.loadImageRgbaView("education/takbir", viewW, viewH);
+    CHECK(view1 != nullptr && view1 == view2);
+    CHECK(viewW == 246 && viewH == 840);
 }
 
 void testImages(const GuideData &guide) {
@@ -651,6 +665,16 @@ int main() {
     testImages(guide);
     testRender(guide);
 
+    // A second load must not keep Arabic quotes/surahs from the first file.
+    {
+        GuideData repeated;
+        CHECK(repeated.loadFromResources(GetModuleHandleW(nullptr)));
+        CHECK(repeated.quoteArabic("takbir") == "اللَّهُ أَكْبَرُ");
+        CHECK(repeated.surahArabic().size() == 4);
+        CHECK(!repeated.loadFromJson("{\"format\":1}", &error));
+        CHECK(repeated.quoteArabic("takbir").empty());
+        CHECK(repeated.surahArabic().empty());
+    }
     // Reject malformed guide JSON safely.
     GuideData broken;
     CHECK(!broken.loadFromJson("{\"format\":1}", &error));

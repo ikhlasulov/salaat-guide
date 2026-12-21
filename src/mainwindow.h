@@ -131,6 +131,7 @@ private:
     void updatePrayerStepView();
     void updateWuduView();
     void applyPlayerText(PlayerUi &ui, bool prayerPlayer);
+    void fitActivePlayerText();
     void rebuildReferenceDocuments();
     void setImageBitmap(HWND control, const std::string &key);
     void clearImageBitmaps();
@@ -243,6 +244,8 @@ private:
     HFONT m_titleFont = nullptr;
     std::wstring m_systemFace = L"Segoe UI";
     bool m_richEditReady = false;
+    bool m_deferTextFit = false;
+    bool m_playerOverflow = false;
 
     int m_dpi = 96;
     int m_minTrackWidth = 1000;
