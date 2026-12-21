@@ -14,29 +14,33 @@
 #define IDM_PRAYER_MAGHRIB 40013
 #define IDM_PRAYER_ISHA 40014
 #define IDM_PRAYER_VITIR 40015
-#define IDM_BACK_TO_LIST 40016
-#define IDM_TAB_NAMAZ 40020
-#define IDM_TAB_WUDU 40021
-#define IDM_TAB_POSITIONS 40022
-#define IDM_TAB_ABOUT 40023
-#define IDM_TAB_FORMULAS 40024
-#define IDM_TAB_SURAHS 40025
-#define IDM_TOGGLE_OPEN_LAST 40030
-#define IDM_ABOUT 40040
+#define IDM_NAV_OVERVIEW 40020
+#define IDM_NAV_WUDU 40021
+#define IDM_NAV_POSITIONS 40022
+#define IDM_NAV_ABOUT 40023
+#define IDM_NAV_FORMULAS 40024
+#define IDM_NAV_SURAHS 40025
+#define IDM_STEP_PREV 40031
+#define IDM_STEP_NEXT 40032
+#define IDM_RESTART 40033
+#define IDM_VIEW_ARABIC 40041
+#define IDM_VIEW_TRANSLIT 40042
+#define IDM_TOGGLE_OPEN_LAST 40040
+#define IDM_ABOUT 40050
 
-// Main window controls.
-#define IDC_TAB 1101
-#define IDC_STATUS 1102
+// Main window frame.
+#define IDC_TOOLBAR 1101
+#define IDC_TREE 1102
+#define IDC_STATUS 1103
 
-// Prayers tab: list and detail.
-#define IDC_PRAYER_TITLE 1201
-#define IDC_PRAYER_SUBTITLE 1202
+// Overview page (prayer list).
+#define IDC_OVERVIEW_TITLE 1201
+#define IDC_OVERVIEW_SUBTITLE 1202
 #define IDC_PRAYER_LIST 1203
 #define IDC_PRAYER_DETAIL 1204
 #define IDC_PRAYER_START 1205
 
-// Prayer step page (inside the Prayers tab).
-#define IDC_STEP_BACK 1210
+// Prayer step player.
 #define IDC_STEP_TITLE 1211
 #define IDC_STEP_COUNTER 1212
 #define IDC_STEP_PROGRESS 1213
@@ -44,9 +48,10 @@
 #define IDC_STEP_IMAGE2 1215
 #define IDC_STEP_TEXT 1216
 #define IDC_STEP_PREV 1217
-#define IDC_STEP_NEXT 1218
+#define IDC_STEP_RESTART 1218
+#define IDC_STEP_NEXT 1219
 
-// Taharat (wudu) tab.
+// Wudu (taharat) player.
 #define IDC_WUDU_TITLE 1301
 #define IDC_WUDU_COUNTER 1302
 #define IDC_WUDU_PROGRESS 1303
@@ -54,9 +59,10 @@
 #define IDC_WUDU_IMAGE2 1305
 #define IDC_WUDU_TEXT 1306
 #define IDC_WUDU_PREV 1307
-#define IDC_WUDU_NEXT 1308
+#define IDC_WUDU_RESTART 1308
+#define IDC_WUDU_NEXT 1309
 
-// Positions tab.
+// Positions page.
 #define IDC_POS_TITLE 1401
 #define IDC_POS_SUBTITLE 1402
 #define IDC_POS_LIST 1403
@@ -64,18 +70,21 @@
 #define IDC_POS_NAME 1405
 #define IDC_POS_TEXT 1406
 
-// About the prayer tab.
+// About the prayer: index page and article page.
 #define IDC_ABOUT_TITLE_BAR 1501
 #define IDC_ABOUT_SUBTITLE 1502
 #define IDC_ABOUT_LIST 1503
-#define IDC_ABOUT_TEXT 1504
+#define IDC_ABOUT_OPEN 1504
+#define IDC_ARTICLE_TITLE 1511
+#define IDC_ARTICLE_SUBTITLE 1512
+#define IDC_ARTICLE_TEXT 1513
 
-// Formulas tab.
+// Formulas page.
 #define IDC_FORM_TITLE 1601
 #define IDC_FORM_SUBTITLE 1602
 #define IDC_FORM_TEXT 1603
 
-// Short surahs tab.
+// Short surahs page.
 #define IDC_SURA_TITLE 1701
 #define IDC_SURA_SUBTITLE 1702
 #define IDC_SURA_TEXT 1703

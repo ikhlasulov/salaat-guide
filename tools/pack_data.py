@@ -161,10 +161,14 @@ def main() -> int:
     quotes = read_json(DATA / "quotes.json")
     surahs = read_json(DATA / "surahs.json")
     formulas = read_json(DATA / "formulas.json")
+    arabic = read_json(DATA / "arabic.json")
     prayers = {key: read_json(DATA / "prayers" / f"{key}.json") for key in PRAYER_KEYS}
 
     if len(steps) != 15 or len(surahs) != 4 or len(formulas) != 19 or len(quotes) != 20:
         print("unexpected data counts; run tools/import_data.py first", file=sys.stderr)
+        return 1
+    if len(arabic.get("quotes", {})) != 20 or len(arabic.get("surahs", {})) != 4:
+        print("data/arabic.json must contain 20 quotes and 4 surahs", file=sys.stderr)
         return 1
 
     GEN.mkdir(parents=True, exist_ok=True)
@@ -203,9 +207,8 @@ def main() -> int:
 
     expected_keys = {
         "education/takbir", "education/qiyom", "education/ruku", "education/sajda",
-        "education/jalsa", "education/jalsa-legs", "education/jalsa-tashahhud",
-        "education/salam-right", "education/salam-left", "education/straight",
-        "education/dua", "taharat/step_1", "taharat/step_2", "taharat/step_3",
+        "education/jalsa", "education/salam", "education/straight", "education/dua",
+        "taharat/step_1", "taharat/step_2", "taharat/step_3",
         "taharat/step_4", "taharat/step_5", "taharat/step_6", "taharat/step_7",
         "taharat/step_8",
     }
@@ -222,6 +225,7 @@ def main() -> int:
         "quotes": quotes,
         "surahs": surahs,
         "formulas": formulas,
+        "arabic": arabic,
         "prayers": prayers,
         "images": images_meta,
     }

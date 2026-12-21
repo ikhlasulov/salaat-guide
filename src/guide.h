@@ -15,6 +15,7 @@
 struct GuideMessage {
     int type = 1;  // 1 = description, 2 = recitation / quote
     std::string text;
+    std::string arabic;  // verified Arabic original for recitations
 };
 
 struct GuideStep {
@@ -67,6 +68,7 @@ struct SurahInfo {
     std::string id;
     std::string name;
     std::string text;
+    std::string arabic;
 };
 
 struct ArticleBlock {
@@ -101,7 +103,8 @@ std::string fillTemplate(const std::string &text,
 std::vector<GuideStep> resolvePrayerSteps(const Json &prayer,
                                           const Json &steps,
                                           const Json &surahs,
-                                          const Json &quotes);
+                                          const Json &quotes,
+                                          const Json &arabic);
 
 std::string imageKeyFor(const std::string &key);
 
@@ -122,6 +125,13 @@ public:
     const std::vector<SurahInfo> &surahs() const { return m_surahs; }
     const std::vector<ImageAsset> &images() const { return m_images; }
     const ImageAsset *image(const std::string &key) const;
+    std::string quoteArabic(const std::string &key) const;
+    const std::map<std::string, std::string> &quoteArabicMap() const {
+        return m_quoteArabic;
+    }
+    const std::map<std::string, std::string> &surahArabic() const {
+        return m_surahArabic;
+    }
 
     // Decodes an embedded illustration (RGBA, 4 bytes per pixel).
     bool loadImageRgba(const std::string &key, int &width, int &height,
@@ -151,5 +161,7 @@ private:
     std::vector<FormulaInfo> m_formulas;
     std::vector<SurahInfo> m_surahs;
     std::vector<GuideStep> m_taharat;
+    std::map<std::string, std::string> m_quoteArabic;
+    std::map<std::string, std::string> m_surahArabic;
     mutable std::map<std::string, CachedImage> m_imageCache;
 };

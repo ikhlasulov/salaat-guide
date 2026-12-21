@@ -82,21 +82,30 @@ void testSettings() {
     AppSettings defaults;
     defaults.clamp();
     CHECK(defaults.openLastPosition);
-    CHECK(defaults.activeTab == 0);
+    CHECK(defaults.showArabic);
+    CHECK(defaults.showTransliteration);
+    CHECK(defaults.lastPage == "overview");
     CHECK(defaults.lastPrayer == "fajr");
     CHECK(defaults.lastPrayerStep == 0);
-    CHECK(!defaults.lastPrayerInSteps);
     CHECK(defaults.lastWuduStep == 0);
+    CHECK(defaults.lastPosition == 0);
+    CHECK(defaults.lastArticle == 0);
     CHECK(isValidPrayerKey("vitir"));
     CHECK(!isValidPrayerKey("witr"));
+    CHECK(isValidPageKey("prayer"));
+    CHECK(isValidPageKey("article"));
+    CHECK(!isValidPageKey("tabs"));
 
     AppSettings s;
     s.openLastPosition = false;
-    s.activeTab = 2;
+    s.showArabic = true;
+    s.showTransliteration = false;
+    s.lastPage = "prayer";
     s.lastPrayer = "asr";
     s.lastPrayerStep = 4;
-    s.lastPrayerInSteps = true;
     s.lastWuduStep = 6;
+    s.lastPosition = 3;
+    s.lastArticle = 2;
     s.windowSaved = true;
     s.windowX = 40;
     s.windowY = 50;
@@ -104,40 +113,67 @@ void testSettings() {
     s.windowH = 800;
     s.windowMaximized = true;
     const Json json = settingsToJson(s);
-    CHECK(!json.get("version").isNumber());
     AppSettings loaded;
     settingsFromJson(json, loaded);
     CHECK(!loaded.openLastPosition);
-    CHECK(loaded.activeTab == 2);
+    CHECK(loaded.showArabic);
+    CHECK(!loaded.showTransliteration);
+    CHECK(loaded.lastPage == "prayer");
     CHECK(loaded.lastPrayer == "asr");
     CHECK(loaded.lastPrayerStep == 4);
-    CHECK(loaded.lastPrayerInSteps);
     CHECK(loaded.lastWuduStep == 6);
+    CHECK(loaded.lastPosition == 3);
+    CHECK(loaded.lastArticle == 2);
     CHECK(loaded.windowSaved && loaded.windowX == 40 && loaded.windowY == 50);
     CHECK(loaded.windowW == 1200 && loaded.windowH == 800);
     CHECK(loaded.windowMaximized);
 
     // Unknown values are clamped to safe defaults.
     settingsFromJson(Json::parse(
-        "{\"active_tab\":99,\"last_prayer\":\"bogus\",\"last_prayer_step\":-5,"
-        "\"last_wudu_step\":42,\"window_w\":10,\"window_h\":10,"
-        "\"window_x\":1,\"window_y\":2}"),
+        "{\"last_page\":\"bogus\",\"last_prayer\":\"bogus\","
+        "\"last_prayer_step\":-5,\"last_wudu_step\":42,"
+        "\"last_position\":99,\"last_article\":-3,"
+        "\"show_arabic\":false,\"show_transliteration\":false,"
+        "\"window_w\":10,\"window_h\":10,\"window_x\":1,\"window_y\":2}"),
         loaded);
-    CHECK(loaded.activeTab == 5);
+    CHECK(loaded.showArabic);
+    CHECK(!loaded.showTransliteration);
+    CHECK(loaded.lastPage == "overview");
     CHECK(loaded.lastPrayer == "fajr");
     CHECK(loaded.lastPrayerStep == 0);
     CHECK(loaded.lastWuduStep == 8);
-    CHECK(loaded.windowW == 900 && loaded.windowH == 620);
+    CHECK(loaded.lastPosition == 8);
+    CHECK(loaded.lastArticle == 0);
+    CHECK(loaded.windowW == 1000 && loaded.windowH == 700);
+
+    // Migrate settings from the first tab-based layout.
+    settingsFromJson(Json::parse(
+        "{\"active_tab\":2,\"last_prayer\":\"isha\",\"last_prayer_step\":5}"),
+        loaded);
+    CHECK(loaded.lastPage == "positions");
+    CHECK(loaded.lastPrayer == "isha");
+    CHECK(loaded.lastPrayerStep == 5);
+    settingsFromJson(Json::parse(
+        "{\"active_tab\":0,\"last_prayer_in_steps\":true}"), loaded);
+    CHECK(loaded.lastPage == "prayer");
+    settingsFromJson(Json::parse(
+        "{\"active_tab\":0,\"last_prayer_in_steps\":false}"), loaded);
+    CHECK(loaded.lastPage == "overview");
+    settingsFromJson(Json::parse("{\"active_tab\":5}"), loaded);
+    CHECK(loaded.lastPage == "surahs");
 
     const std::wstring path = tempPath(L"settings.json");
     CHECK(s.save(path));
     AppSettings fromDisk;
     CHECK(fromDisk.load(path));
+    CHECK(fromDisk.lastPage == "prayer");
+    CHECK(fromDisk.showArabic);
+    CHECK(!fromDisk.showTransliteration);
     CHECK(fromDisk.lastPrayer == "asr");
     CHECK(fromDisk.lastPrayerStep == 4);
-    CHECK(fromDisk.lastPrayerInSteps);
+    CHECK(fromDisk.lastPosition == 3);
+    CHECK(fromDisk.lastArticle == 2);
     CHECK(fromDisk.windowW == 1200);
-    CHECK(fromDisk.activeTab == 2);
     DeleteFileW(path.c_str());
 }
 
@@ -226,6 +262,28 @@ void testGuideData(const GuideData &guide) {
     }
     CHECK(totalSteps == 156);
 
+    // Every recitation quote carries a verified Arabic original.
+    int arabicQuotes = 0;
+    for (const PrayerInfo &prayer : guide.prayers()) {
+        for (const GuideStep &step : prayer.steps) {
+            for (const GuideMessage &message : step.messages) {
+                if (message.type == 2 && !message.arabic.empty()) {
+                    ++arabicQuotes;
+                    CHECK(message.arabic.find('{') == std::string::npos);
+                    CHECK(message.arabic.find('}') == std::string::npos);
+                }
+            }
+        }
+    }
+    CHECK(arabicQuotes > 0);
+    CHECK(guide.quoteArabic("takbir") == "اللَّهُ أَكْبَرُ");
+    CHECK(guide.quoteArabic("rabbana").find("رَبَّنَا آتِنَا") != std::string::npos);
+    CHECK(guide.quoteArabic("missing").empty());
+    CHECK(guide.surahArabic().size() == 4);
+    for (const SurahInfo &surah : guide.surahs()) {
+        CHECK(!surah.arabic.empty());
+    }
+
     const PrayerInfo *fajr = guide.prayer("fajr");
     CHECK(fajr != nullptr);
     if (fajr) {
@@ -246,30 +304,53 @@ void testGuideData(const GuideData &guide) {
         CHECK(qiyam.imageKeys.size() == 1
               && qiyam.imageKeys[0] == "education/qiyom");
         bool sawSurah = false;
+        bool sawFatihaArabic = false;
+        bool sawKawtharArabic = false;
         for (const GuideMessage &m : qiyam.messages) {
             if (m.text.find("Инна агтайнаакаль-каусар") != std::string::npos) {
                 sawSurah = true;
             }
+            if (m.arabic.find("الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ")
+                != std::string::npos) {
+                sawFatihaArabic = true;
+            }
+            if (m.arabic.find("إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ")
+                != std::string::npos) {
+                sawKawtharArabic = true;
+            }
         }
         CHECK(sawSurah);
-        // Takbir and salam use two images; jalsa stacks them vertically.
+        CHECK(sawFatihaArabic);
+        CHECK(sawKawtharArabic);
+        // The Russian intention has no Arabic original and is shown as is.
+        CHECK(niyat.messages.size() > 2);
+        bool sawNiyatArabicEmpty = true;
+        for (const GuideMessage &m : niyat.messages) {
+            if (m.type == 2) CHECK(m.arabic.empty());
+            if (!m.arabic.empty()) sawNiyatArabicEmpty = false;
+        }
+        CHECK(sawNiyatArabicEmpty);
+        // Takbir quote gets both transliteration and Arabic.
+        const GuideMessage &takbirQuote = fajr->steps[1].messages[1];
+        CHECK(takbirQuote.type == 2);
+        CHECK(takbirQuote.text == "«Аллаху Акбар!»");
+        CHECK(takbirQuote.arabic == "«اللَّهُ أَكْبَرُ!»");
+        // Original illustrations from the inNamaz assets (single image each;
+        // jalsa and salam are the original combined illustrations).
         const GuideStep &takbir = fajr->steps[1];
-        CHECK(takbir.imageKeys.size() == 2
-              && takbir.imageKeys[0] == "education/takbir"
-              && takbir.imageKeys[1] == "education/qiyom");
+        CHECK(takbir.imageKeys.size() == 1
+              && takbir.imageKeys[0] == "education/takbir");
         CHECK(!takbir.vertical);
         CHECK(fajr->steps[5].title == "Саджда");
         const GuideStep &jalsa = fajr->steps[6];
         CHECK(jalsa.title == "Джалса");
-        CHECK(jalsa.imageKeys.size() == 2
-              && jalsa.imageKeys[0] == "education/jalsa"
-              && jalsa.imageKeys[1] == "education/jalsa-legs");
-        CHECK(jalsa.vertical);
+        CHECK(jalsa.imageKeys.size() == 1
+              && jalsa.imageKeys[0] == "education/jalsa");
+        CHECK(!jalsa.vertical);
         const GuideStep &salam = fajr->steps[15];
         CHECK(salam.title == "Салям");
-        CHECK(salam.imageKeys.size() == 2
-              && salam.imageKeys[0] == "education/salam-right"
-              && salam.imageKeys[1] == "education/salam-left");
+        CHECK(salam.imageKeys.size() == 1
+              && salam.imageKeys[0] == "education/salam");
         CHECK(!salam.vertical);
     }
     CHECK(guide.prayerIndex("isha") == 4);
@@ -311,12 +392,12 @@ void testGuideData(const GuideData &guide) {
 
     // Positions.
     const auto &positions = guide.positions();
-    CHECK(positions.size() == 9);
+    CHECK(positions.size() == 8);
     const std::vector<std::string> positionNames = {
         "Такбир", "Кыям", "Руку", "Саджда", "Джалса",
-        "Ташаххуд", "Салям", "Стояние", "Дуа"};
-    if (positions.size() == 9) {
-        for (size_t i = 0; i < 9; ++i) {
+        "Салям", "Стояние", "Дуа"};
+    if (positions.size() == 8) {
+        for (size_t i = 0; i < 8; ++i) {
             CHECK(positions[i].name == positionNames[i]);
             CHECK(!positions[i].description.empty());
             CHECK(guide.image(positions[i].imageKey) != nullptr);
@@ -382,7 +463,7 @@ void testGuideData(const GuideData &guide) {
     }
 
     // Images.
-    CHECK(guide.images().size() == 19);
+    CHECK(guide.images().size() == 16);
     for (const ImageAsset &asset : guide.images()) {
         int w = 0, h = 0;
         std::vector<unsigned char> rgba;
@@ -400,7 +481,7 @@ void testGuideData(const GuideData &guide) {
         CHECK(anyAlpha);
     }
     const ImageAsset *takbirImage = guide.image("education/takbir");
-    CHECK(takbirImage && takbirImage->width == 164 && takbirImage->height == 600);
+    CHECK(takbirImage && takbirImage->width == 246 && takbirImage->height == 840);
     const ImageAsset *wuduImage = guide.image("taharat/step_1");
     CHECK(wuduImage && wuduImage->width == 420 && wuduImage->height == 399);
     int badW = 0, badH = 0;
@@ -413,8 +494,12 @@ void testImages(const GuideData &guide) {
     std::vector<unsigned char> rgba;
     CHECK(guide.loadImageRgba("education/takbir", w, h, rgba));
     ScaledImage fit = scaleRgbaFit(rgba, w, h, 420, 420);
-    CHECK(fit.width == 114 || fit.width == 115);
-    CHECK(fit.height == 420);
+    CHECK(fit.width > 0 && fit.height > 0);
+    CHECK(fit.width <= 420 && fit.height <= 420);
+    CHECK(fit.height == 420 || fit.width == 420);
+    const double srcRatio = static_cast<double>(w) / h;
+    const double fitRatio = static_cast<double>(fit.width) / fit.height;
+    CHECK(fitRatio > srcRatio - 0.02 && fitRatio < srcRatio + 0.02);
     CHECK(fit.rgba.size() == static_cast<size_t>(fit.width) * fit.height * 4u);
     ScaledImage small = scaleRgbaFit(rgba, w, h, 1000, 1000);
     CHECK(small.width == w && small.height == h);  // never upscaled
@@ -436,6 +521,28 @@ void testImages(const GuideData &guide) {
 }
 
 void testRender(const GuideData &guide) {
+    // Every recitation quote carries a verified Arabic original.
+    int arabicQuotes = 0;
+    for (const PrayerInfo &prayer : guide.prayers()) {
+        for (const GuideStep &step : prayer.steps) {
+            for (const GuideMessage &message : step.messages) {
+                if (message.type == 2 && !message.arabic.empty()) {
+                    ++arabicQuotes;
+                    CHECK(message.arabic.find('{') == std::string::npos);
+                    CHECK(message.arabic.find('}') == std::string::npos);
+                }
+            }
+        }
+    }
+    CHECK(arabicQuotes > 0);
+    CHECK(guide.quoteArabic("takbir") == "اللَّهُ أَكْبَرُ");
+    CHECK(guide.quoteArabic("rabbana").find("رَبَّنَا آتِنَا") != std::string::npos);
+    CHECK(guide.quoteArabic("missing").empty());
+    CHECK(guide.surahArabic().size() == 4);
+    for (const SurahInfo &surah : guide.surahs()) {
+        CHECK(!surah.arabic.empty());
+    }
+
     const PrayerInfo *fajr = guide.prayer("fajr");
     CHECK(fajr != nullptr);
     if (fajr) {
@@ -446,7 +553,7 @@ void testRender(const GuideData &guide) {
         CHECK(detail.paras.size() == detail.runs.size() - 0
               || detail.paras.size() >= detail.runs.size());
 
-        TextDocument step = buildStepDocument(fajr->steps[0]);
+        TextDocument step = buildStepDocument(fajr->steps[0], true, true);
         CHECK(hasPrefix(step.text, L"Ракаат 1\r"));
         CHECK(step.text.find(L"Ният") != std::wstring::npos);
         CHECK(step.text.find(L"намерение") != std::wstring::npos);
@@ -455,6 +562,38 @@ void testRender(const GuideData &guide) {
             if (run.bold && run.pt == 14) sawBoldTitle = true;
         }
         CHECK(sawBoldTitle);
+
+        // Arabic and transliteration layers can be shown independently.
+        TextDocument both = buildStepDocument(fajr->steps[1], true, true);
+        CHECK(both.text.find(L"اللَّهُ أَكْبَرُ") != std::wstring::npos);
+        CHECK(both.text.find(L"Аллаху Акбар") != std::wstring::npos);
+        bool sawRtl = false;
+        bool sawArabicFace = false;
+        for (const DocPara &para : both.paras) {
+            if (para.rtl) sawRtl = true;
+        }
+        for (const DocRun &run : both.runs) {
+            if (run.face == 1) sawArabicFace = true;
+        }
+        CHECK(sawRtl && sawArabicFace);
+        TextDocument arabicOnly = buildStepDocument(fajr->steps[1], true, false);
+        CHECK(arabicOnly.text.find(L"اللَّهُ أَكْبَرُ") != std::wstring::npos);
+        CHECK(arabicOnly.text.find(L"Аллаху Акбар") == std::wstring::npos);
+        TextDocument translitOnly = buildStepDocument(fajr->steps[1], false, true);
+        CHECK(translitOnly.text.find(L"Аллаху Акбар") != std::wstring::npos);
+        CHECK(translitOnly.text.find(L"اللَّهُ أَكْبَرُ") == std::wstring::npos);
+        // The Russian intention quote stays visible in both modes.
+        TextDocument niyatOnly = buildStepDocument(fajr->steps[0], true, false);
+        CHECK(niyatOnly.text.find(L"Я намереваюсь совершить") != std::wstring::npos);
+        TextDocument niyatAr = buildStepDocument(fajr->steps[0], false, true);
+        CHECK(niyatAr.text.find(L"Я намереваюсь совершить") != std::wstring::npos);
+
+        TextDocument scaled = scaleDocument(both, 0.5);
+        CHECK(!scaled.runs.empty());
+        for (const DocRun &run : scaled.runs) {
+            CHECK(run.pt >= 6.0);
+            CHECK(run.pt <= 7.5);
+        }
 
         TextDocument finish = buildFinishDocument(
             guide.text("namaz.last_info_title"));
@@ -469,20 +608,29 @@ void testRender(const GuideData &guide) {
         CHECK(pos.text.find(L"Аллаху Акбар") != std::wstring::npos);
 
         TextDocument article = buildArticleDocument(guide.articles()[4]);
-        CHECK(article.text.find(L"Что нарушает намаз?") != std::wstring::npos);
         CHECK(article.text.find(L"Нарушение омовения") != std::wstring::npos);
+        CHECK(article.text.find(L"Смех") != std::wstring::npos);
         bool sawItalicQuote = false;
         for (const DocRun &run : article.runs) {
             if (run.italic) sawItalicQuote = true;
         }
         CHECK(sawItalicQuote);
 
-        TextDocument formulas = buildFormulasDocument(guide.formulas());
+        TextDocument formulas = buildFormulasDocument(
+            guide.formulas(), guide.quoteArabicMap(), true, true);
         CHECK(formulas.text.find(L"Такбир") != std::wstring::npos);
         CHECK(formulas.text.find(L"Аллаху Акбар") != std::wstring::npos);
-        TextDocument surahs = buildSurahsDocument(guide.surahs());
+        CHECK(formulas.text.find(L"اللَّهُ أَكْبَرُ") != std::wstring::npos);
+        TextDocument surahs = buildSurahsDocument(guide.surahs(), true, true);
         CHECK(surahs.text.find(L"Аль-Фатиха") != std::wstring::npos);
         CHECK(surahs.text.find(L"Аль-Каусар") != std::wstring::npos);
+        CHECK(surahs.text.find(L"الْحَمْدُ لِلَّهِ") != std::wstring::npos);
+        TextDocument surahsTranslit = buildSurahsDocument(guide.surahs(), false, true);
+        CHECK(surahsTranslit.text.find(L"الْحَمْدُ لِلَّهِ") == std::wstring::npos);
+        CHECK(surahsTranslit.text.find(L"Аль-хамду лилляяхи") != std::wstring::npos);
+        TextDocument surahsArabic = buildSurahsDocument(guide.surahs(), true, false);
+        CHECK(surahsArabic.text.find(L"الْحَمْدُ لِلَّهِ") != std::wstring::npos);
+        CHECK(surahsArabic.text.find(L"Аль-хамду лилляяхи") == std::wstring::npos);
     }
 }
 

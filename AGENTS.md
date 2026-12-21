@@ -31,16 +31,28 @@ Maktaba (`../maktaba`).
 - Данные уже лежат в `data/` (JSON и PNG); при необходимости их можно
   переимпортировать: `python3 tools/import_data.py` (нужен Pillow только для
   `tools/make_icon.py`; `pack_data.py` использует чистый Python).
+- Иллюстрации поз (`data/images/education/*.png`) — оригинальные ассеты
+  inNamaz из XAPK `inNamaz+-+обучение+намазу_11.0.9_APKPure.xapk`
+  (`assets/flutter_assets/assets/education/`): takbir, qiyom, ruku, sajda,
+  jalsa, salam, straight, dua. Не перерисовывать и не заменять.
+- Арабские оригиналы с огласовками — `data/arabic.json` (источники указаны
+  в самом файле: quran.com API imlaei, sunnah.com/…, Hisn al-Muslim).
+  Если транслитерация расходится с эталонным арабским, правится транслитерация.
+- В шагах молитвы текст не прокручивается: `applyFittedDocument` в
+  `src/render.cpp` уменьшает кегль до вписывания, полоса прокрутки скрыта.
+- Слои «арабский» и «транслитерация» переключаются в меню `Вид` (хотя бы
+  один всегда включён), настройки — `show_arabic`, `show_transliteration`.
 - `tools/pack_data.py` собирает `build/gen/*` (zlib-ресурсы и `data.rc`).
 - Ядро: `src/guide.*` (данные, разрешение шагов), `src/render.*` (документы
   RichEdit), `src/images.*` (масштабирование и альфа-композиция иллюстраций),
   `src/settings.*`, `src/json.*`, `src/util.*`.
 - UI: `src/mainwindow.*`, `src/dialogs.*`, `src/app.rc`, `src/resource.h`.
 - Тесты: `tests/test_guide.cpp` → `build/test_guide.exe`; ожидается
-  `5276 passed, 0 failed`.
+  `6701 passed, 0 failed`.
 - Smoke-тест `test-wine.sh` пишет скриншоты в `tests/out/` (вне git).
-- Правила интерфейса — в `IMPORTANT.md`: только стандартные контролы Win32,
-  системные цвета/шрифты, без кастомной отрисовки; иллюстрации — контентные
-  картинки в стандартных `STATIC`/`ImageList`.
+- Правила интерфейса — в `IMPORTANT.md`: структура «меню → тулбар → дерево
+  навигации слева + белая страница справа → статусбар», только стандартные
+  контролы Win32, системные цвета/шрифты, без кастомной отрисовки;
+  иллюстрации — контентные картинки в стандартных `STATIC`/`ImageList`.
 - Иконка приложения: `src/assets/app-icon.png` → `src/assets/app.ico`
   (`python3 tools/make_icon.py`, нужен Pillow на хосте).

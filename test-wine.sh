@@ -61,7 +61,7 @@ xvfb-run -a -s "-screen 0 1280x900x24" bash -lc '
     shot tests/out/app.png
     if [ -n "$WID" ]; then
         xdotool windowactivate --sync "$WID" 2>/dev/null || true
-        # The prayer list has focus: Enter starts the selected (Fajr) lesson.
+        # The prayer list has focus: Enter opens the selected (Fajr) lesson.
         xdotool key --window "$WID" Return 2>/dev/null || true
         sleep 1.2
         shot tests/out/step.png
@@ -87,7 +87,7 @@ xvfb-run -a -s "-screen 0 1280x900x24" bash -lc '
         done
         sleep 0.6
         shot tests/out/salam.png
-        # Last step and the finish page, then return to the list with Enter.
+        # Last step and the finish page, then Enter returns to the overview.
         xdotool key --window "$WID" Right 2>/dev/null || true
         sleep 0.4
         xdotool key --window "$WID" Right 2>/dev/null || true
@@ -95,19 +95,27 @@ xvfb-run -a -s "-screen 0 1280x900x24" bash -lc '
         shot tests/out/finish.png
         xdotool key --window "$WID" Return 2>/dev/null || true
         sleep 0.8
-        # Switch sections with keyboard accelerators Ctrl+1..Ctrl+6.
+        # Wudu (Ctrl+2), next step.
         xdotool key --window "$WID" ctrl+2 2>/dev/null || true
         sleep 1.0
         shot tests/out/wudu.png
         xdotool key --window "$WID" Right 2>/dev/null || true
         sleep 0.7
         shot tests/out/wudu2.png
+        # Positions (Ctrl+3).
         xdotool key --window "$WID" ctrl+3 2>/dev/null || true
         sleep 1.0
         shot tests/out/positions.png
+        # About index (Ctrl+4), open the selected article with Enter.
         xdotool key --window "$WID" ctrl+4 2>/dev/null || true
         sleep 1.0
         shot tests/out/about.png
+        xdotool key --window "$WID" Return 2>/dev/null || true
+        sleep 0.9
+        shot tests/out/article.png
+        xdotool key --window "$WID" Escape 2>/dev/null || true
+        sleep 0.6
+        # Formulas (Ctrl+5) and short surahs (Ctrl+6).
         xdotool key --window "$WID" ctrl+5 2>/dev/null || true
         sleep 1.0
         shot tests/out/formulas.png

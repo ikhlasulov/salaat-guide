@@ -19,8 +19,21 @@ Islamic Library project («Исламская библиотека»):
   `data/quotes.json`, `data/surahs.json`);
 - ablution (taharat) steps, prayer positions, and the six «About the prayer»
   articles (`data/i18n/ru.json`);
-- illustrations of prayer positions and ablution steps
-  (`data/images/education/*.png`, `data/images/taharat/*.png`).
+- images of ablution steps (`data/images/taharat/*.png`);
+- prayer position illustrations (`data/images/education/*.png`) are the
+  original assets of the inNamaz Android application (version 11.0.9, XAPK
+  `inNamaz+-+обучение+намазу_11.0.9_APKPure.xapk`, folder
+  `assets/flutter_assets/assets/education/`: takbir, qiyom, ruku, sajda,
+  jalsa, salam, straight, dua).
+
+The Arabic originals with diacritics in `data/arabic.json` were taken from
+verified online editions: the Quran.com API (`imlaei` text), Sunnah.com hadith
+pages (Sahih al-Bukhari 780, 3370, 6115, 6265; Sunan Abi Dawud 874, 997;
+Sunan an-Nasa'i 900, 1133; Sahih Muslim 591) and Hisn al-Muslim 66, 118 on
+Sunnah.com. The exact references are listed in the `sources` field of that
+file. Where the earlier transliteration differed from the chosen Arabic text
+(the Witr qunut), the transliteration was corrected to match the Arabic
+source.
 
 The Russian formula names in `data/formulas.json` come from the Maktaba
 project's prayer materials (`../maktaba/data/namaz/texts.json`).
@@ -32,9 +45,8 @@ application's code does not relicense those materials.
 
 ## Application icon
 
-`src/assets/app-icon.png` is the Kaaba icon from the Namaz project
-(`namaz/assets/skins/app-icon.png`, original artwork by Ikhlasulov). It is
-trimmed and converted to a multi-resolution Windows icon
+`src/assets/app-icon.png` is the application icon prepared and supplied for
+the project. It is trimmed and converted to a multi-resolution Windows icon
 (`src/assets/app.ico`) by `tools/make_icon.py`; it is not redrawn or
 restyled.
 

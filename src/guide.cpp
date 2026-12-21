@@ -158,12 +158,7 @@ std::string imageKeyFor(const std::string &key) {
         {"ruku", "ruku"},
         {"sajda", "sajda"},
         {"jalsa", "jalsa"},
-        {"jalsa-tashahhud", "jalsa-tashahhud"},
-        {"jalsa-legs", "jalsa-legs"},
-        // Backwards compatibility: the old single image of the left turn.
-        {"salam", "salam-left"},
-        {"salam-right", "salam-right"},
-        {"salam-left", "salam-left"},
+        {"salam", "salam"},
         {"dua", "dua"},
     };
     auto it = mapping.find(key);
@@ -174,7 +169,8 @@ std::string imageKeyFor(const std::string &key) {
 std::vector<GuideStep> resolvePrayerSteps(const Json &prayer,
                                           const Json &steps,
                                           const Json &surahs,
-                                          const Json &quotes) {
+                                          const Json &quotes,
+                                          const Json &arabic) {
     std::map<std::string, const Json *> templates;
     for (const Json &item : steps.array()) {
         if (!item.isObject()) continue;
@@ -187,6 +183,23 @@ std::vector<GuideStep> resolvePrayerSteps(const Json &prayer,
         for (const auto &entry : quotes.object()) {
             if (entry.second.isString()) {
                 params[entry.first] = entry.second.asString();
+            }
+        }
+    }
+    std::map<std::string, std::string> arabicParams;
+    const Json &quoteArabicJson = arabic.get("quotes");
+    if (quoteArabicJson.isObject()) {
+        for (const auto &entry : quoteArabicJson.object()) {
+            if (entry.second.isString()) {
+                arabicParams[entry.first] = entry.second.asString();
+            }
+        }
+    }
+    const Json &surahArabicJson = arabic.get("surahs");
+    if (surahArabicJson.isObject()) {
+        for (const auto &entry : surahArabicJson.object()) {
+            if (entry.second.isString()) {
+                arabicParams["surah_" + entry.first] = entry.second.asString();
             }
         }
     }
@@ -204,6 +217,10 @@ std::vector<GuideStep> resolvePrayerSteps(const Json &prayer,
         }
     }
     params["surah_al_fatiha"] = fatiha;
+    if (surahArabicJson.isObject()) {
+        arabicParams["surah_al_fatiha"] =
+            stringOr(surahArabicJson, "al_fatiha");
+    }
 
     std::vector<GuideStep> result;
     if (!prayer.get("steps").isArray()) return result;
@@ -224,11 +241,17 @@ std::vector<GuideStep> resolvePrayerSteps(const Json &prayer,
             ++rakat;
         }
         std::map<std::string, std::string> stepParams = params;
+        std::map<std::string, std::string> stepArabic = arabicParams;
         if (!surahKey.empty()) {
             for (const Json &surah : surahs.array()) {
                 if (surah.get("id").asString() == surahKey) {
                     stepParams["surah_name"] = stringOr(surah, "name");
                     stepParams["surah_extra"] = stringOr(surah, "text");
+                    if (surahArabicJson.isObject()
+                        && surahArabicJson.get(surahKey).isString()) {
+                        stepArabic["surah_extra"] =
+                            surahArabicJson.get(surahKey).asString();
+                    }
                     break;
                 }
             }
@@ -254,7 +277,28 @@ std::vector<GuideStep> resolvePrayerSteps(const Json &prayer,
         for (const Json &message : tmpl.get("messages").array()) {
             GuideMessage out;
             out.type = message.get("type").asInt(1) == 2 ? 2 : 1;
-            out.text = fillTemplate(stringOr(message, "text"), stepParams);
+            const std::string raw = stringOr(message, "text");
+            out.text = fillTemplate(raw, stepParams);
+            if (out.type == 2) {
+                // Build the Arabic original only when the template actually
+                // references a recitation placeholder. Literal explanatory
+                // texts (such as the Russian intention) stay as they are.
+                bool hasPlaceholder = false;
+                size_t pos = 0;
+                while ((pos = raw.find('{', pos)) != std::string::npos) {
+                    const size_t close = raw.find('}', pos + 1);
+                    if (close == std::string::npos) break;
+                    const std::string k = raw.substr(pos + 1, close - pos - 1);
+                    if (stepArabic.find(k) != stepArabic.end()) {
+                        hasPlaceholder = true;
+                        break;
+                    }
+                    pos = close + 1;
+                }
+                if (hasPlaceholder) {
+                    out.arabic = fillTemplate(raw, stepArabic);
+                }
+            }
             step.messages.push_back(std::move(out));
         }
         result.push_back(std::move(step));
@@ -300,6 +344,22 @@ bool GuideData::loadFromJson(const std::string &json, std::string *error) {
     m_taharat.clear();
     m_root = std::move(root);
 
+    const Json &arabicJson = m_root.get("arabic");
+    if (arabicJson.get("quotes").isObject()) {
+        for (const auto &entry : arabicJson.get("quotes").object()) {
+            if (entry.second.isString()) {
+                m_quoteArabic[entry.first] = entry.second.asString();
+            }
+        }
+    }
+    if (arabicJson.get("surahs").isObject()) {
+        for (const auto &entry : arabicJson.get("surahs").object()) {
+            if (entry.second.isString()) {
+                m_surahArabic[entry.first] = entry.second.asString();
+            }
+        }
+    }
+
     for (const Json &item : m_root.get("images").array()) {
         ImageAsset asset;
         asset.key = stringOr(item, "key");
@@ -317,6 +377,8 @@ bool GuideData::loadFromJson(const std::string &json, std::string *error) {
         surah.id = stringOr(item, "id");
         surah.name = stringOr(item, "name");
         surah.text = stringOr(item, "text");
+        const auto arIt = m_surahArabic.find(surah.id);
+        if (arIt != m_surahArabic.end()) surah.arabic = arIt->second;
         if (!surah.id.empty()) m_surahs.push_back(std::move(surah));
     }
     for (const Json &item : m_root.get("formulas").array()) {
@@ -350,7 +412,8 @@ bool GuideData::loadFromJson(const std::string &json, std::string *error) {
         info.surahNote = stringOr(pj, "surah_note");
         info.reciteEarly = stringOr(pj, "recite_early");
         info.reciteLate = stringOr(pj, "recite_late");
-        info.steps = resolvePrayerSteps(pj, stepsJson, surahsJson, quotesJson);
+        info.steps = resolvePrayerSteps(pj, stepsJson, surahsJson, quotesJson,
+                                        arabicJson);
         m_prayers.push_back(std::move(info));
     }
 
@@ -358,7 +421,7 @@ bool GuideData::loadFromJson(const std::string &json, std::string *error) {
     parseArticles();
     parseTaharat();
 
-    if (m_prayers.size() != 6 || m_positions.size() != 9
+    if (m_prayers.size() != 6 || m_positions.size() != 8
         || m_articles.size() != 6 || m_formulas.size() != 19
         || m_surahs.size() != 4 || m_taharat.size() != 9) {
         if (error) *error = "unexpected guide data counts";
@@ -373,11 +436,10 @@ void GuideData::parsePositions() {
         const char *descKey;
     };
     static const Entry entries[] = {
-        {"takbir", "takbir"},       {"qiyom", "qiyom"},
-        {"ruku", "ruku"},           {"sajda", "sajda"},
-        {"jalsa", "jalsa"},         {"jalsa-tashahhud", "tashahhud"},
-        {"salam-left", "salam"},    {"straight", "straight"},
-        {"dua", "dua"},
+        {"takbir", "takbir"},     {"qiyom", "qiyom"},
+        {"ruku", "ruku"},         {"sajda", "sajda"},
+        {"jalsa", "jalsa"},       {"salam", "salam"},
+        {"straight", "straight"}, {"dua", "dua"},
     };
     for (const Entry &entry : entries) {
         PositionInfo info;
@@ -423,7 +485,7 @@ void GuideData::parseTaharat() {
     for (const char *key : {"niyat_intro", "niyat_p1", "niyat_p2", "niyat_p3",
                             "auzu", "niyat_p4"}) {
         const std::string value = text(std::string("taharat.") + key);
-        if (!value.empty()) intention.messages.push_back({1, value});
+        if (!value.empty()) intention.messages.push_back(GuideMessage{1, value, {}});
     }
     m_taharat.push_back(std::move(intention));
 
@@ -435,7 +497,7 @@ void GuideData::parseTaharat() {
         step.imageKeys = {"taharat/step_" + std::to_string(number)};
         const std::string value =
             text("taharat.step_" + std::to_string(number));
-        if (!value.empty()) step.messages.push_back({1, value});
+        if (!value.empty()) step.messages.push_back(GuideMessage{1, value, {}});
         m_taharat.push_back(std::move(step));
     }
 }
@@ -458,6 +520,11 @@ const ImageAsset *GuideData::image(const std::string &key) const {
         if (asset.key == key) return &asset;
     }
     return nullptr;
+}
+
+std::string GuideData::quoteArabic(const std::string &key) const {
+    const auto it = m_quoteArabic.find(key);
+    return it == m_quoteArabic.end() ? std::string() : it->second;
 }
 
 bool GuideData::loadImageRgba(const std::string &key, int &width, int &height,

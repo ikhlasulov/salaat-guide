@@ -2,6 +2,7 @@
 
 #include "guide.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -13,20 +14,22 @@
 struct DocRun {
     int start = 0;
     int end = 0;
-    int pt = 10;
+    double pt = 10.0;
     bool bold = false;
     bool italic = false;
-    int color = 0;  // 0 = window text, 1 = gray text
+    int color = 0;   // 0 = window text, 1 = gray text
+    int face = 0;    // 0 = system font, 1 = Tahoma (Arabic)
 };
 
 struct DocPara {
     int start = 0;
     int end = 0;  // includes the paragraph break
-    int align = 0;  // 0 = left, 1 = center
+    int align = 0;  // 0 = left, 1 = center, 2 = right
     int leftIndent = 0;   // logical pixels at 96 dpi
     int rightIndent = 0;
     int spaceBefore = 0;
     int spaceAfter = 0;
+    bool rtl = false;
 };
 
 struct TextDocument {
@@ -36,7 +39,7 @@ struct TextDocument {
 };
 
 struct ParagraphStyle {
-    int pt = 10;
+    double pt = 10.0;
     bool bold = false;
     bool italic = false;
     int color = 0;
@@ -45,6 +48,8 @@ struct ParagraphStyle {
     int rightIndent = 0;
     int spaceBefore = 0;
     int spaceAfter = 5;
+    bool rtl = false;
+    bool arabic = false;
 };
 
 class DocumentBuilder {
@@ -65,12 +70,22 @@ const wchar_t *richEditClassName();
 
 void applyTextDocument(HWND richEdit, const TextDocument &doc,
                        const std::wstring &systemFace);
+TextDocument scaleDocument(const TextDocument &doc, double factor);
+// Applies the document, shrinking fonts/spacing step by step until all text
+// fits into the visible client area without a scrollbar.
+bool applyFittedDocument(HWND richEdit, const TextDocument &doc,
+                         const std::wstring &systemFace,
+                         double minScale = 0.56);
 
 // Document builders for every view of the guide.
 TextDocument buildPrayerDetailDocument(const PrayerInfo &prayer);
-TextDocument buildStepDocument(const GuideStep &step);
+TextDocument buildStepDocument(const GuideStep &step, bool showArabic,
+                               bool showTranslit);
 TextDocument buildFinishDocument(const std::string &finishText);
 TextDocument buildPositionDocument(const PositionInfo &position);
 TextDocument buildArticleDocument(const ArticleInfo &article);
-TextDocument buildFormulasDocument(const std::vector<FormulaInfo> &formulas);
-TextDocument buildSurahsDocument(const std::vector<SurahInfo> &surahs);
+TextDocument buildFormulasDocument(const std::vector<FormulaInfo> &formulas,
+                                   const std::map<std::string, std::string> &arabic,
+                                   bool showArabic, bool showTranslit);
+TextDocument buildSurahsDocument(const std::vector<SurahInfo> &surahs,
+                                 bool showArabic, bool showTranslit);

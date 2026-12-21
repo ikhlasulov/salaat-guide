@@ -5,12 +5,20 @@
 #include <richedit.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cwchar>
 
 namespace {
 
 HMODULE g_richEditModule = nullptr;
 const wchar_t *g_richEditClass = nullptr;
+
+std::wstring stripGuillemets(std::wstring text) {
+    if (text.size() >= 2 && text.front() == L'\u00AB' && text.back() == L'\u00BB') {
+        text = text.substr(1, text.size() - 2);
+    }
+    return text;
+}
 
 void addAboutBlocks(DocumentBuilder &builder, const std::vector<ArticleBlock> &blocks,
                     int depth) {
@@ -111,6 +119,7 @@ void DocumentBuilder::addParagraph(const std::wstring &text,
             run.bold = style.bold;
             run.italic = style.italic;
             run.color = style.color;
+            run.face = style.arabic ? 1 : 0;
             m_doc.runs.push_back(run);
         }
         m_doc.text.push_back(L'\r');
@@ -122,6 +131,7 @@ void DocumentBuilder::addParagraph(const std::wstring &text,
         para.rightIndent = style.rightIndent;
         para.spaceBefore = style.spaceBefore;
         para.spaceAfter = style.spaceAfter;
+        para.rtl = style.rtl;
         m_doc.paras.push_back(para);
         if (end == std::wstring::npos) break;
         start = end + 1;
@@ -137,6 +147,8 @@ void applyTextDocument(HWND richEdit, const TextDocument &doc,
     SendMessageW(richEdit, EM_SETUNDOLIMIT, 0, 0);
     SendMessageW(richEdit, EM_SETBKGNDCOLOR, 0, GetSysColor(COLOR_WINDOW));
 
+    const std::wstring face = systemFace.empty() ? std::wstring(L"Segoe UI")
+                                                 : systemFace;
     CHARFORMAT2W base{};
     base.cbSize = sizeof(base);
     base.dwMask = CFM_FACE | CFM_SIZE | CFM_BOLD | CFM_ITALIC | CFM_COLOR
@@ -145,8 +157,6 @@ void applyTextDocument(HWND richEdit, const TextDocument &doc,
     base.yHeight = 10 * 20;
     base.crTextColor = GetSysColor(COLOR_WINDOWTEXT);
     base.crBackColor = GetSysColor(COLOR_WINDOW);
-    const std::wstring face = systemFace.empty() ? std::wstring(L"Segoe UI")
-                                                 : systemFace;
     wcsncpy(base.szFaceName, face.c_str(), LF_FACESIZE - 1);
     base.szFaceName[LF_FACESIZE - 1] = L'\0';
     SendMessageW(richEdit, EM_SETCHARFORMAT, SCF_DEFAULT,
@@ -162,10 +172,14 @@ void applyTextDocument(HWND richEdit, const TextDocument &doc,
         cf.dwEffects = 0;
         if (run.bold) cf.dwEffects |= CFE_BOLD;
         if (run.italic) cf.dwEffects |= CFE_ITALIC;
-        cf.yHeight = static_cast<LONG>(std::clamp(run.pt, 6, 48) * 20);
+        cf.yHeight = static_cast<LONG>(
+            std::lround(std::clamp(run.pt, 5.0, 48.0) * 20.0));
         cf.crTextColor = GetSysColor(run.color == 1 ? COLOR_GRAYTEXT
                                                     : COLOR_WINDOWTEXT);
         cf.crBackColor = GetSysColor(COLOR_WINDOW);
+        const std::wstring runFace = run.face == 1 ? std::wstring(L"Tahoma") : face;
+        wcsncpy(cf.szFaceName, runFace.c_str(), LF_FACESIZE - 1);
+        cf.szFaceName[LF_FACESIZE - 1] = L'\0';
         CHARRANGE range{run.start, run.end};
         SendMessageW(richEdit, EM_EXSETSEL, 0,
                      reinterpret_cast<LPARAM>(&range));
@@ -178,7 +192,12 @@ void applyTextDocument(HWND richEdit, const TextDocument &doc,
         pf.cbSize = sizeof(pf);
         pf.dwMask = PFM_ALIGNMENT | PFM_STARTINDENT | PFM_RIGHTINDENT
             | PFM_SPACEBEFORE | PFM_SPACEAFTER;
-        pf.wAlignment = para.align == 1 ? PFA_CENTER : PFA_LEFT;
+        pf.wAlignment = para.rtl ? PFA_RIGHT
+            : (para.align == 1 ? PFA_CENTER : PFA_LEFT);
+        if (para.rtl) {
+            pf.dwMask |= PFM_RTLPARA;
+            pf.wEffects |= PFE_RTLPARA;
+        }
         pf.dxStartIndent = para.leftIndent * 15;
         pf.dxRightIndent = para.rightIndent * 15;
         pf.dySpaceBefore = para.spaceBefore * 15;
@@ -199,6 +218,47 @@ void applyTextDocument(HWND richEdit, const TextDocument &doc,
     SendMessageW(richEdit, WM_SETREDRAW, TRUE, 0);
     SendMessageW(richEdit, EM_SCROLLCARET, 0, 0);
     InvalidateRect(richEdit, nullptr, TRUE);
+}
+
+TextDocument scaleDocument(const TextDocument &doc, double factor) {
+    TextDocument out = doc;
+    for (DocRun &run : out.runs) {
+        run.pt = std::max(6.0, run.pt * factor);
+    }
+    for (DocPara &para : out.paras) {
+        para.leftIndent = static_cast<int>(std::lround(para.leftIndent * factor));
+        para.rightIndent = static_cast<int>(std::lround(para.rightIndent * factor));
+        para.spaceBefore = static_cast<int>(std::lround(para.spaceBefore * factor));
+        para.spaceAfter = static_cast<int>(std::lround(para.spaceAfter * factor));
+    }
+    return out;
+}
+
+bool applyFittedDocument(HWND richEdit, const TextDocument &doc,
+                         const std::wstring &systemFace, double minScale) {
+    if (!richEdit) return false;
+    auto fits = [richEdit]() {
+        const int length =
+            static_cast<int>(SendMessageW(richEdit, WM_GETTEXTLENGTH, 0, 0));
+        if (length <= 0) return true;
+        CHARRANGE end{length, length};
+        SendMessageW(richEdit, EM_EXSETSEL, 0,
+                     reinterpret_cast<LPARAM>(&end));
+        SendMessageW(richEdit, EM_SCROLLCARET, 0, 0);
+        const int firstLine = static_cast<int>(
+            SendMessageW(richEdit, EM_GETFIRSTVISIBLELINE, 0, 0));
+        CHARRANGE top{0, 0};
+        SendMessageW(richEdit, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&top));
+        SendMessageW(richEdit, EM_SCROLLCARET, 0, 0);
+        return firstLine == 0;
+    };
+    if (minScale > 1.0) minScale = 1.0;
+    if (minScale < 0.4) minScale = 0.4;
+    for (double factor = 1.0; factor >= minScale - 1e-9; factor -= 0.04) {
+        applyTextDocument(richEdit, scaleDocument(doc, factor), systemFace);
+        if (fits()) return true;
+    }
+    return false;
 }
 
 TextDocument buildPrayerDetailDocument(const PrayerInfo &prayer) {
@@ -237,7 +297,8 @@ TextDocument buildPrayerDetailDocument(const PrayerInfo &prayer) {
     return b.take();
 }
 
-TextDocument buildStepDocument(const GuideStep &step) {
+TextDocument buildStepDocument(const GuideStep &step, bool showArabic,
+                               bool showTranslit) {
     DocumentBuilder b;
     if (!step.label.empty()) {
         ParagraphStyle label;
@@ -260,6 +321,32 @@ TextDocument buildStepDocument(const GuideStep &step) {
         b.addParagraph(wide(step.titleInfo), info);
     }
     for (const GuideMessage &message : step.messages) {
+        if (message.type == 2 && !message.arabic.empty()) {
+            if (showArabic) {
+                ParagraphStyle arabicStyle;
+                arabicStyle.pt = 15;
+                arabicStyle.arabic = true;
+                arabicStyle.rtl = true;
+                arabicStyle.align = 2;
+                arabicStyle.leftIndent = 8;
+                arabicStyle.rightIndent = 8;
+                arabicStyle.spaceBefore = 4;
+                arabicStyle.spaceAfter = showTranslit ? 3 : 8;
+                b.addParagraph(stripGuillemets(wide(message.arabic)),
+                               arabicStyle);
+            }
+            if (showTranslit) {
+                ParagraphStyle translitStyle;
+                translitStyle.pt = 10;
+                translitStyle.bold = true;
+                translitStyle.leftIndent = 16;
+                translitStyle.rightIndent = 16;
+                translitStyle.spaceBefore = showArabic ? 0 : 2;
+                translitStyle.spaceAfter = 8;
+                b.addParagraph(wide(message.text), translitStyle);
+            }
+            continue;
+        }
         ParagraphStyle style;
         style.pt = 10;
         style.spaceAfter = 6;
@@ -317,23 +404,13 @@ TextDocument buildPositionDocument(const PositionInfo &position) {
 
 TextDocument buildArticleDocument(const ArticleInfo &article) {
     DocumentBuilder b;
-    ParagraphStyle title;
-    title.pt = 15;
-    title.bold = true;
-    title.spaceAfter = 2;
-    b.addParagraph(wide(article.title), title);
-    if (!article.subtitle.empty()) {
-        ParagraphStyle sub;
-        sub.pt = 10;
-        sub.color = 1;
-        sub.spaceAfter = 12;
-        b.addParagraph(wide(article.subtitle), sub);
-    }
     addAboutBlocks(b, article.blocks, 0);
     return b.take();
 }
 
-TextDocument buildFormulasDocument(const std::vector<FormulaInfo> &formulas) {
+TextDocument buildFormulasDocument(const std::vector<FormulaInfo> &formulas,
+                                   const std::map<std::string, std::string> &arabic,
+                                   bool showArabic, bool showTranslit) {
     DocumentBuilder b;
     bool first = true;
     for (const FormulaInfo &formula : formulas) {
@@ -343,17 +420,33 @@ TextDocument buildFormulasDocument(const std::vector<FormulaInfo> &formulas) {
         name.spaceBefore = first ? 0 : 10;
         name.spaceAfter = 2;
         b.addParagraph(wide(formula.name.empty() ? formula.code : formula.name), name);
-        ParagraphStyle text;
-        text.pt = 10;
-        text.leftIndent = 12;
-        text.spaceAfter = 4;
-        b.addParagraph(wide(formula.text), text);
+        const auto it = arabic.find(formula.code);
+        if (showArabic && it != arabic.end() && !it->second.empty()) {
+            ParagraphStyle arabicStyle;
+            arabicStyle.pt = 14;
+            arabicStyle.arabic = true;
+            arabicStyle.rtl = true;
+            arabicStyle.align = 2;
+            arabicStyle.leftIndent = 8;
+            arabicStyle.rightIndent = 8;
+            arabicStyle.spaceBefore = 4;
+            arabicStyle.spaceAfter = 4;
+            b.addParagraph(wide(it->second), arabicStyle);
+        }
+        if (showTranslit) {
+            ParagraphStyle text;
+            text.pt = 10;
+            text.leftIndent = 12;
+            text.spaceAfter = 4;
+            b.addParagraph(wide(formula.text), text);
+        }
         first = false;
     }
     return b.take();
 }
 
-TextDocument buildSurahsDocument(const std::vector<SurahInfo> &surahs) {
+TextDocument buildSurahsDocument(const std::vector<SurahInfo> &surahs,
+                                 bool showArabic, bool showTranslit) {
     DocumentBuilder b;
     bool first = true;
     for (const SurahInfo &surah : surahs) {
@@ -368,11 +461,25 @@ TextDocument buildSurahsDocument(const std::vector<SurahInfo> &surahs) {
             displayName[0] = static_cast<wchar_t>(displayName[0] - 0x20);
         }
         b.addParagraph(displayName, name);
-        ParagraphStyle text;
-        text.pt = 10;
-        text.leftIndent = 12;
-        text.spaceAfter = 4;
-        b.addParagraph(wide(surah.text), text);
+        if (showArabic && !surah.arabic.empty()) {
+            ParagraphStyle arabicStyle;
+            arabicStyle.pt = 15;
+            arabicStyle.arabic = true;
+            arabicStyle.rtl = true;
+            arabicStyle.align = 2;
+            arabicStyle.leftIndent = 8;
+            arabicStyle.rightIndent = 8;
+            arabicStyle.spaceBefore = 4;
+            arabicStyle.spaceAfter = 4;
+            b.addParagraph(wide(surah.arabic), arabicStyle);
+        }
+        if (showTranslit) {
+            ParagraphStyle text;
+            text.pt = 10;
+            text.leftIndent = 12;
+            text.spaceAfter = 6;
+            b.addParagraph(wide(surah.text), text);
+        }
         first = false;
     }
     return b.take();

@@ -14,29 +14,36 @@ IDR_MAINMENU MENU
 BEGIN
     POPUP "&Намаз"
     BEGIN
-        MENUITEM "&Фаджр", IDM_PRAYER_FAJR
-        MENUITEM "&Зухр", IDM_PRAYER_DHUHR
-        MENUITEM "&Аср", IDM_PRAYER_ASR
-        MENUITEM "&Магриб", IDM_PRAYER_MAGHRIB
-        MENUITEM "&Иша", IDM_PRAYER_ISHA
-        MENUITEM "&Витр", IDM_PRAYER_VITIR
+        MENUITEM "&Фаджр намаз", IDM_PRAYER_FAJR
+        MENUITEM "&Зухр намаз", IDM_PRAYER_DHUHR
+        MENUITEM "&Аср намаз", IDM_PRAYER_ASR
+        MENUITEM "&Магриб намаз", IDM_PRAYER_MAGHRIB
+        MENUITEM "&Иша намаз", IDM_PRAYER_ISHA
+        MENUITEM "&Витр намаз", IDM_PRAYER_VITIR
         MENUITEM SEPARATOR
-        MENUITEM "&К списку намазов", IDM_BACK_TO_LIST
+        MENUITEM "&К списку намазов", IDM_NAV_OVERVIEW
         MENUITEM SEPARATOR
         MENUITEM "В&ыход", IDM_EXIT
     END
-    POPUP "&Разделы"
+    POPUP "&Переход"
     BEGIN
-        MENUITEM "&Намаз\tCtrl+1", IDM_TAB_NAMAZ
-        MENUITEM "&Омовение (тахарат)\tCtrl+2", IDM_TAB_WUDU
-        MENUITEM "&Позы намаза\tCtrl+3", IDM_TAB_POSITIONS
-        MENUITEM "&О намазе\tCtrl+4", IDM_TAB_ABOUT
+        MENUITEM "&Намаз\tCtrl+1", IDM_NAV_OVERVIEW
+        MENUITEM "&Омовение (вуду)\tCtrl+2", IDM_NAV_WUDU
+        MENUITEM "&Позы намаза\tCtrl+3", IDM_NAV_POSITIONS
+        MENUITEM "О &намазе\tCtrl+4", IDM_NAV_ABOUT
         MENUITEM SEPARATOR
-        MENUITEM "&Формулы\tCtrl+5", IDM_TAB_FORMULAS
-        MENUITEM "&Короткие суры\tCtrl+6", IDM_TAB_SURAHS
+        MENUITEM "&Формулы\tCtrl+5", IDM_NAV_FORMULAS
+        MENUITEM "&Короткие суры\tCtrl+6", IDM_NAV_SURAHS
+        MENUITEM SEPARATOR
+        MENUITEM "&Предыдущий шаг", IDM_STEP_PREV
+        MENUITEM "&Следующий шаг", IDM_STEP_NEXT
+        MENUITEM "Начать &сначала", IDM_RESTART
     END
     POPUP "&Вид"
     BEGIN
+        MENUITEM "Показывать &арабский", IDM_VIEW_ARABIC
+        MENUITEM "Показывать &транслитерацию", IDM_VIEW_TRANSLIT
+        MENUITEM SEPARATOR
         MENUITEM "&Открывать последнее место", IDM_TOGGLE_OPEN_LAST
     END
     POPUP "С&правка"
@@ -47,12 +54,12 @@ END
 
 IDR_ACCEL ACCELERATORS
 BEGIN
-    "1", IDM_TAB_NAMAZ, VIRTKEY, CONTROL
-    "2", IDM_TAB_WUDU, VIRTKEY, CONTROL
-    "3", IDM_TAB_POSITIONS, VIRTKEY, CONTROL
-    "4", IDM_TAB_ABOUT, VIRTKEY, CONTROL
-    "5", IDM_TAB_FORMULAS, VIRTKEY, CONTROL
-    "6", IDM_TAB_SURAHS, VIRTKEY, CONTROL
+    "1", IDM_NAV_OVERVIEW, VIRTKEY, CONTROL
+    "2", IDM_NAV_WUDU, VIRTKEY, CONTROL
+    "3", IDM_NAV_POSITIONS, VIRTKEY, CONTROL
+    "4", IDM_NAV_ABOUT, VIRTKEY, CONTROL
+    "5", IDM_NAV_FORMULAS, VIRTKEY, CONTROL
+    "6", IDM_NAV_SURAHS, VIRTKEY, CONTROL
 END
 
 IDD_ABOUT DIALOGEX 0, 0, 336, 230

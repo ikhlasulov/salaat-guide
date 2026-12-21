@@ -16,7 +16,6 @@
 #include <commctrl.h>
 
 struct PlayerUi {
-    HWND back = nullptr;
     HWND title = nullptr;
     HWND counter = nullptr;
     HWND progress = nullptr;
@@ -24,13 +23,26 @@ struct PlayerUi {
     HWND image2 = nullptr;
     HWND text = nullptr;
     HWND prev = nullptr;
+    HWND restart = nullptr;
     HWND next = nullptr;
+};
+
+enum class PageKind {
+    Overview,
+    Prayer,
+    Wudu,
+    Positions,
+    AboutIndex,
+    Article,
+    Formulas,
+    Surahs,
 };
 
 // Main window built exclusively from standard Windows controls. See
 // IMPORTANT.md: no owner-drawn controls, custom colours or custom icons.
-// Illustrations are content images displayed by standard STATIC bitmap
-// controls; the bitmaps are prepared at runtime for the control's size.
+// Structure: menu -> toolbar -> navigation tree (left) + white content page
+// (right) -> status bar. Illustrations are content images displayed by
+// standard STATIC bitmap controls and a standard ImageList.
 class MainWindow {
 public:
     MainWindow(HINSTANCE instance, AppSettings *settings, GuideData *guide,
@@ -44,6 +56,25 @@ public:
     bool preTranslate(MSG &message);
 
 private:
+    enum class TreeNodeKind {
+        Overview,
+        Prayer,
+        PrayerStep,
+        Wudu,
+        WuduStep,
+        Positions,
+        About,
+        Article,
+        Formulas,
+        Surahs,
+    };
+
+    struct TreeNodeData {
+        TreeNodeKind kind = TreeNodeKind::Overview;
+        int index = 0;
+        int step = 0;
+    };
+
     struct ImageSlot {
         std::string key;
         int width = 0;
@@ -63,24 +94,33 @@ private:
     void createControls();
     HWND createStatic(int id, const wchar_t *text, DWORD style);
     HWND createButton(int id, const wchar_t *text);
-    HWND createRichEdit(int id);
+    HWND createRichEdit(int id, bool scrollable = true);
     HWND createBitmapStatic(int id);
     HWND createProgress(int id);
     HWND createListView(int id, DWORD extraStyle, DWORD viewStyle);
+    HWND createToolbar();
     void applyFonts();
-    void applyTabOrder();
-    void updateTabVisibility();
+    void applyZOrder();
+
+    void buildTree();
+    HTREEITEM addTreeItem(HTREEITEM parent, const std::wstring &text,
+                          TreeNodeData data);
+    const TreeNodeData *nodeData(HTREEITEM item) const;
+    void selectTreeItem(HTREEITEM item);
+    void syncTreeToPage();
+    void onTreeSelectionChanged();
+
     void layout();
-    void layoutPrayersList(const RECT &inner, HDC dc, int fontH, int titleH);
-    void layoutPlayer(const RECT &inner, PlayerUi &ui,
-                      const std::vector<std::string> &images, bool vertical,
-                      HDC dc, int fontH, int titleH);
-    void layoutPositions(const RECT &inner, HDC dc, int fontH, int titleH);
-    void layoutAbout(const RECT &inner, HDC dc, int fontH, int titleH);
-    void layoutSimplePage(const RECT &inner, HWND title, HWND subtitle,
-                          HWND text, HDC dc, int fontH, int titleH);
     int layoutHeading(const RECT &inner, HWND title, HWND subtitle, HDC dc,
                       int fontH, int titleH);
+    void layoutOverview(const RECT &inner, HDC dc, int fontH, int titleH);
+    void layoutPlayer(const RECT &inner, PlayerUi &ui,
+                      const std::vector<std::string> &images, bool vertical,
+                      bool prayerPlayer, HDC dc, int fontH, int titleH);
+    void layoutPositions(const RECT &inner, HDC dc, int fontH, int titleH);
+    void layoutAboutIndex(const RECT &inner, HDC dc, int fontH, int titleH);
+    void layoutSimplePage(const RECT &inner, HWND title, HWND subtitle,
+                          HWND text, HDC dc, int fontH, int titleH);
 
     void populatePrayerList();
     void populatePositionsList();
@@ -91,24 +131,36 @@ private:
     void applyInitialDocuments();
     void updatePrayerStepView();
     void updateWuduView();
+    void applyPlayerText(PlayerUi &ui, bool prayerPlayer);
+    void rebuildReferenceDocuments();
     void setImageBitmap(HWND control, const std::string &key);
     void clearImageBitmaps();
 
-    void refreshActiveTab();
-    void showTab(int index, bool focusTab);
+    void refreshActivePage();
+    void focusPageDefault();
+    void updatePageVisibility();
+    void updateToolbar();
     void updateMenuChecks();
     void updateStatusBar();
     void refreshWindowTitle();
 
     void executeCommand(int id);
-    void openPrayer(int index);
-    void openPrayerByKey(const std::string &key);
-    void backToPrayerList();
+    void activateOverview();
+    void activatePrayer(int prayerIndex, int step, bool finished);
+    void activateWudu(int step, bool finished);
+    void activatePositions(int index);
+    void activateAboutIndex();
+    void activateArticle(int index);
+    void activateFormulas();
+    void activateSurahs();
+
     void prayerStepNext();
     void prayerStepPrev();
+    void prayerStepRestart();
     void wuduStepNext();
     void wuduStepPrev();
-    void finishWudu();
+    void wuduStepRestart();
+    void openSelectedAboutArticle();
 
     const std::vector<std::string> &prayerImages() const;
     bool prayerImagesVertical() const;
@@ -126,24 +178,23 @@ private:
 
     HMENU m_menu = nullptr;
     HWND m_hwnd = nullptr;
-    HWND m_tab = nullptr;
+    HWND m_toolbar = nullptr;
+    HWND m_tree = nullptr;
     HWND m_pagePanel = nullptr;
     HWND m_status = nullptr;
 
-    // Prayers tab: list and detail.
-    HWND m_prayerTitle = nullptr;
-    HWND m_prayerSubtitle = nullptr;
+    // Overview page (prayer list).
+    HWND m_overviewTitle = nullptr;
+    HWND m_overviewSubtitle = nullptr;
     HWND m_prayerList = nullptr;
     HWND m_prayerDetail = nullptr;
     HWND m_prayerStart = nullptr;
 
-    // Step player for the selected prayer.
+    // Step players.
     PlayerUi m_player;
-
-    // Wudu (taharat) tab.
     PlayerUi m_wudu;
 
-    // Positions tab.
+    // Positions page.
     HWND m_posTitle = nullptr;
     HWND m_posSubtitle = nullptr;
     HWND m_posList = nullptr;
@@ -152,21 +203,38 @@ private:
     HWND m_posText = nullptr;
     HIMAGELIST m_positionImageList = nullptr;
 
-    // About the prayer tab.
+    // About the prayer: index page and article page.
     HWND m_aboutTitleBar = nullptr;
     HWND m_aboutSubtitle = nullptr;
     HWND m_aboutList = nullptr;
-    HWND m_aboutText = nullptr;
+    HWND m_aboutOpen = nullptr;
+    HWND m_articleTitle = nullptr;
+    HWND m_articleSubtitle = nullptr;
+    HWND m_articleText = nullptr;
 
-    // Formulas tab.
+    // Formulas page.
     HWND m_formTitle = nullptr;
     HWND m_formSubtitle = nullptr;
     HWND m_formText = nullptr;
 
-    // Short surahs tab.
+    // Short surahs page.
     HWND m_suraTitle = nullptr;
     HWND m_suraSubtitle = nullptr;
     HWND m_suraText = nullptr;
+
+    // Navigation tree.
+    HTREEITEM m_treeRootOverview = nullptr;
+    HTREEITEM m_treeWudu = nullptr;
+    HTREEITEM m_treePositions = nullptr;
+    HTREEITEM m_treeAbout = nullptr;
+    HTREEITEM m_treeFormulas = nullptr;
+    HTREEITEM m_treeSurahs = nullptr;
+    std::vector<HTREEITEM> m_prayerNodes;
+    std::vector<std::vector<HTREEITEM>> m_prayerStepNodes;
+    std::vector<HTREEITEM> m_wuduStepNodes;
+    std::vector<HTREEITEM> m_articleNodes;
+    std::vector<TreeNodeData> m_treeData;
+    bool m_suppressTreeEvents = false;
 
     HFONT m_font = nullptr;
     HFONT m_boldFont = nullptr;
@@ -175,23 +243,25 @@ private:
     bool m_richEditReady = false;
 
     int m_dpi = 96;
-    int m_tabIndex = 0;
-    int m_minTrackWidth = 920;
-    int m_minTrackHeight = 650;
+    int m_minTrackWidth = 1000;
+    int m_minTrackHeight = 700;
 
     // View state.
-    bool m_prayerStepView = false;
+    PageKind m_page = PageKind::Overview;
     int m_prayerSelected = 0;
     int m_prayerStep = 0;
     bool m_prayerFinished = false;
+    std::vector<int> m_prayerLastStep;
 
     int m_wuduStep = 0;
     bool m_wuduFinished = false;
 
     int m_positionSelected = 0;
     int m_articleSelected = 0;
+    int m_aboutSelected = 0;
 
     bool m_suppressListEvents = false;
 
     std::map<HWND, ImageSlot> m_imageSlots;
+    std::map<HWND, std::string> m_playerTextKeys;
 };

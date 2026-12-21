@@ -27,13 +27,15 @@
 perform the Muslim prayer step by step. The finished prayer guide from the
 «Namaz» section of the Islamic Library project has been moved to Win32 as a
 standalone, fully offline program: six prayers with illustrated step-by-step
-lessons, ablution (wudu/taharat), a gallery of prayer positions, six articles
-about prayer, recitation formulas and short surahs.
+lessons, ablution (wudu/taharat), a gallery of prayer positions with the
+original inNamaz illustrations, six articles about prayer, recitation formulas
+and short surahs with verified Arabic originals and transliteration.
 
 Everything is embedded in the executable as compressed resources; no data
 files, network connection, account or telemetry are needed. The interface uses
-only standard system controls of the Windows XP–11 era and follows the system
-theme, colours and fonts.
+only standard system controls of the Windows XP–11 era (menu, text toolbar,
+navigation tree, lists, RichEdit, status bar) and follows the system theme,
+colours and fonts.
 
 <p align="center">
   <img src="README/main.png" alt="Salaat Guide — prayers" width="900"/>
@@ -41,22 +43,35 @@ theme, colours and fonts.
 
 ## Features
 
+- **Navigation tree and toolbar** — a persistent tree on the left lists all
+  six prayers with their steps, ablution with its nine steps, positions,
+  articles, formulas and short surahs; the text toolbar and menu give quick
+  access to previous/next/restart step and the prayer list.
 - **Six prayers step by step** — Fajr (17 steps), Dhuhr (30), Asr (30),
-  Maghrib (24), Isha (30) and Vitr (25) with rak'at labels, recitation texts,
-  explanations and illustrations (single, side-by-side and stacked images).
+  Maghrib (24), Isha (30) and Vitr (25) with rak'at labels, verified Arabic
+  originals, transliteration, explanations and original illustrations.
+- **No scrolling in prayer lessons** — the step text is fitted automatically
+  (fonts and spacing shrink to fit) and has no scrollbar, so nothing has to
+  be scrolled during prayer.
+- **Arabic and transliteration layers** — verified Arabic texts with
+  diacritics (Quran.com imlaei text, Sunnah.com hadith pages, Hisn al-Muslim)
+  and transliteration can be toggled independently in `Вид`; at least one
+  layer always stays on.
 - **Ablution (wudu / taharat)** — all nine steps from intention to washing the
   feet, with illustrations and a progress bar.
-- **Prayer positions** — a gallery of nine positions with thumbnails, a large
-  illustration and description for the selected position.
+- **Prayer positions** — a gallery of eight positions with the original
+  inNamaz illustrations (takbir, qiyom, ruku, sajda, jalsa, salam, straight,
+  dua), thumbnails, a large preview and description.
 - **About the prayer** — six articles (what prayer is, who must pray,
   conditions, etiquette, what invalidates prayer, prayer from a phone) with
   headings, lists, quotes and nested sections rendered in RichEdit.
 - **Formulas and short surahs** — 19 recitation formulas (takbir, sana,
-  tashahhud, salawat, duas) and the four short surahs in transliteration.
+  tashahhud, salawat, duas) and the four short surahs in Arabic and
+  transliteration.
 - **Convenient navigation** — `←` / `→` switch steps, `Enter` advances or
-  starts a lesson, `Esc` returns to the prayer list, `Ctrl+1`…`Ctrl+6` switch
-  sections; the last position and window placement are restored on the next
-  launch (can be disabled in `Вид → Открывать последнее место`).
+  starts a lesson, `Esc` returns to the previous level, `Ctrl+1`…`Ctrl+6`
+  switch sections; the last position and window placement are restored on the
+  next launch (can be disabled in `Вид → Открывать последнее место`).
 - **Native interface**: menu, text buttons, `SysTabControl32`,
   `SysListView32`, RichEdit, progress bar, status bar and a resource dialog.
   System colours, system font and system theme are used; there is no custom
@@ -67,21 +82,29 @@ theme, colours and fonts.
 
 ## Screenshots
 
-| Step-by-step lesson | Two illustrations (Takbir) |
+| Overview with navigation tree | Step-by-step lesson |
 |---|---|
-| ![Step](README/step.png) | ![Takbir](README/takbir.png) |
+| ![Overview](README/main.png) | ![Step](README/step.png) |
 
-| Stacked illustrations (Jalsa) | Ablution (wudu) |
+| Takbir with Arabic original | Qiyam (fitted, no scrolling) |
+|---|---|
+| ![Takbir](README/takbir.png) | ![Qiyam](README/step3.png) |
+
+| Jalsa (original inNamaz illustration) | Ablution (wudu) |
 |---|---|
 | ![Jalsa](README/jalsa.png) | ![Wudu](README/wudu.png) |
 
-| Prayer positions | About the prayer |
+| Prayer positions (8 originals) | About the prayer: articles |
 |---|---|
 | ![Positions](README/positions.png) | ![About](README/about.png) |
 
-| Formulas | Short surahs |
+| Article page | Formulas |
 |---|---|
-| ![Formulas](README/formulas.png) | ![Surahs](README/surahs.png) |
+| ![Article](README/article.png) | ![Formulas](README/formulas.png) |
+
+| Short surahs (Arabic + transliteration) | Lesson finished |
+|---|---|
+| ![Surahs](README/surahs.png) | ![Finish](README/finish.png) |
 
 <p align="center">
   <img src="README/finish.png" alt="Lesson finished" width="440"/>
@@ -128,11 +151,12 @@ test runs.
 
 | Key | Action |
 |---|---|
-| `←` / `→` | Previous / next step in a prayer lesson or ablution |
-| `Enter` | Start the selected prayer; next step / finish / done in the step player; open a prayer in the list |
-| `Esc` | Back to the prayer list from a lesson |
+| `←` / `→` | Previous / next step in a prayer lesson or ablution (when focus is outside the navigation tree) |
+| `Enter` | Start the selected prayer/article; next step / finish / done in the step player |
+| `Esc` | Back to the prayer list / article list |
 | `F1` | About the program |
 | `Ctrl+1` … `Ctrl+6` | Switch sections: Намаз, Омовение, Позы намаза, О намазе, Формулы, Короткие суры |
+| `Вид → Показывать арабский` / `Показывать транслитерацию` | Toggle the Arabic original and/or transliteration layers |
 | `Tab` / `Shift+Tab` | Move focus between controls |
 | Double-click | Open the selected prayer lesson |
 
@@ -172,7 +196,7 @@ make test
 ./test-wine.sh
 ```
 
-Expected result: `5276 passed, 0 failed`. `./test-wine.sh` runs the same tests
+Expected result: `6701 passed, 0 failed`. `./test-wine.sh` runs the same tests
 under Wine and launches the application in Wine/Xvfb, writing screenshots to
 `tests/out/` (`app.png`, `step.png`, `step2.png`, `jalsa.png`, `wudu.png`,
 `positions.png`, `about.png`, `formulas.png`, `surahs.png`, `finish.png`,
@@ -181,7 +205,8 @@ under Wine and launches the application in Wine/Xvfb, writing screenshots to
 ## Data
 
 - `%APPDATA%\SalaatGuide\settings.json` — window placement, active section,
-  last prayer/step, last ablution step and the “open last position” option.
+  last prayer/step, last ablution step, Arabic/transliteration layers and the
+  “open last position” option.
 - `SALAAT_GUIDE_DATA_DIR` — optional override for portable or test runs.
 - Files are written atomically: a temporary file, `FlushFileBuffers`, then
   `MoveFileEx(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)`.
@@ -189,9 +214,11 @@ under Wine and launches the application in Wine/Xvfb, writing screenshots to
 The guide texts and illustrations are embedded in the executable as
 zlib-compressed `RCDATA` resources; the application never modifies them.
 
-`data/` contains the imported source materials in readable form (JSON and
-PNG). They can be regenerated from the sibling projects with
-`python3 tools/import_data.py` and packed with `python3 tools/pack_data.py`.
+`data/` contains the source materials in readable form: JSON and PNG from the
+Islamic Library / inNamaz projects, plus `data/arabic.json` with verified
+Arabic originals and their source references. `python3 tools/import_data.py`
+re-imports the base JSON/images from the sibling projects, and
+`python3 tools/pack_data.py` packs everything into the executable.
 
 ## Project structure
 
@@ -218,12 +245,16 @@ tools/               import_data.py, pack_data.py, make_icon.py
 
 ## Credits
 
-- **Guide content and illustrations**: the finished «Namaz» section of the
-  Islamic Library project (prayers, step templates, quotes, surahs, taharat,
-  positions and articles). Formula names come from Maktaba. The texts and
-  illustrations belong to their respective authors and publishers.
+- **Guide content**: the finished «Namaz» section of the Islamic Library
+  project (prayers, step templates, quotes, surahs, taharat, positions and
+  articles). Formula names come from Maktaba.
+- **Pose illustrations**: original assets of the inNamaz Android application
+  (XAPK 11.0.9, `assets/flutter_assets/assets/education/`).
+- **Arabic originals**: Quran.com API (`imlaei` text), Sunnah.com hadith pages
+  (Sahih al-Bukhari, Sunan Abi Dawud, Sunan an-Nasa'i, Sahih Muslim) and Hisn
+  al-Muslim on Sunnah.com; references are listed in `data/arabic.json`.
 - **Compression**: [miniz](https://github.com/richgel999/miniz) 3.0.2 (MIT).
-- **Application icon**: Kaaba artwork from the Namaz project
+- **Application icon**: artwork supplied for the project
   (`src/assets/app-icon.png`), converted to a Windows icon without redrawing.
 - **Interface**: Windows system controls, system fonts and the system theme.
 
