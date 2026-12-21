@@ -38,7 +38,7 @@ navigation tree, lists, RichEdit, status bar) and follows the system theme,
 colours and fonts.
 
 <p align="center">
-  <img src="README/main.png" alt="Salaat Guide — prayers" width="900"/>
+  <img src="README/screenshot-main.png" alt="Salaat Guide — prayers" width="900"/>
 </p>
 
 ## Features
@@ -84,7 +84,7 @@ colours and fonts.
 
 | Overview with navigation tree | Step-by-step lesson |
 |---|---|
-| ![Overview](README/main.png) | ![Step](README/step.png) |
+| ![Overview](README/screenshot-main.png) | ![Step](README/screenshot-step.png) |
 
 ## Installation
 

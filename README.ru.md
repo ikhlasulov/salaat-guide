@@ -38,7 +38,7 @@ Islamic Library перенесён на Win32 как отдельная полн
 теме, цветам и шрифтам.
 
 <p align="center">
-  <img src="README/main.png" alt="Salaat Guide — намазы" width="900"/>
+  <img src="README/screenshot-main.png" alt="Salaat Guide — намазы" width="900"/>
 </p>
 
 ## Возможности
@@ -86,7 +86,7 @@ Islamic Library перенесён на Win32 как отдельная полн
 
 | Обзор с деревом навигации | Пошаговый урок |
 |---|---|
-| ![Обзор](README/main.png) | ![Шаг](README/step.png) |
+| ![Обзор](README/screenshot-main.png) | ![Шаг](README/screenshot-step.png) |
 
 ## Запуск
 
