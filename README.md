@@ -229,8 +229,9 @@ tools/               import_data.py, pack_data.py, make_icon.py
   (Sahih al-Bukhari, Sunan Abi Dawud, Sunan an-Nasa'i, Sahih Muslim) and Hisn
   al-Muslim on Sunnah.com; references are listed in `data/arabic.json`.
 - **Compression**: [miniz](https://github.com/richgel999/miniz) 3.0.2 (MIT).
-- **Application icon**: artwork supplied for the project
-  (`src/assets/app-icon.png`), converted to a Windows icon without redrawing.
+- **Application icon**: based on the [Tango icon theme](https://commons.wikimedia.org/wiki/Tango_icons) (Tango Desktop
+  Project, `src/assets/app-icon.png`), converted to a Windows icon without
+  redrawing.
 - **Interface**: Windows system controls, system fonts and the system theme.
 
 See [THIRD_PARTY.md](THIRD_PARTY.md) for details.

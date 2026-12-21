@@ -45,9 +45,10 @@ application's code does not relicense those materials.
 
 ## Application icon
 
-`src/assets/app-icon.png` is the application icon prepared and supplied for
-the project. It is trimmed and converted to a multi-resolution Windows icon
-(`src/assets/app.ico`) by `tools/make_icon.py`; it is not redrawn or
+`src/assets/app-icon.png` is the application icon based on the
+[Tango icon theme](https://commons.wikimedia.org/wiki/Tango_icons) (Tango
+Desktop Project). It is trimmed and converted to a multi-resolution Windows
+icon (`src/assets/app.ico`) by `tools/make_icon.py`; it is not redrawn or
 restyled.
 
 ## System components

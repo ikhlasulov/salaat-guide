@@ -232,8 +232,8 @@ tools/               import_data.py, pack_data.py, make_icon.py
   Муслим) и Hisn al-Muslim на Sunnah.com; ссылки перечислены в
   `data/arabic.json`.
 - **Сжатие**: [miniz](https://github.com/richgel999/miniz) 3.0.2 (MIT).
-- **Значок приложения**: предоставленный для проекта файл
-  `src/assets/app-icon.png`, преобразованный в значок Windows без
+- **Значок приложения**: на основе [набора иконок Tango](https://commons.wikimedia.org/wiki/Tango_icons) (Tango Desktop
+  Project, `src/assets/app-icon.png`), преобразованный в значок Windows без
   перерисовки.
 - **Интерфейс**: системные элементы управления Windows, системные шрифты и
   системная тема.
