@@ -43,9 +43,9 @@ colours and fonts.
 
 ## Features
 
-- **Navigation tree and toolbar** — a persistent tree on the left lists all
+- **Navigation tree and command bar** — a persistent tree on the left lists all
   six prayers with their steps, ablution with its nine steps, positions,
-  articles, formulas and short surahs; the text toolbar and menu give quick
+  articles, formulas and short surahs; the command bar of standard push buttons and the menu give quick
   access to previous/next/restart step and the prayer list.
 - **Six prayers step by step** — Fajr (17 steps), Dhuhr (30), Asr (30),
   Maghrib (24), Isha (30) and Vitr (25) with rak'at labels, verified Arabic

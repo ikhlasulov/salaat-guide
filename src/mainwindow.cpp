@@ -420,42 +420,12 @@ HWND MainWindow::createListView(int id, DWORD extraStyle, DWORD viewStyle) {
     return list;
 }
 
-HWND MainWindow::createToolbar() {
-    HWND toolbar = CreateWindowExW(
-        0, TOOLBARCLASSNAMEW, L"",
-        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TBSTYLE_FLAT | TBSTYLE_LIST
-            | TBSTYLE_TOOLTIPS,
-        0, 0, 0, 0, m_hwnd,
-        reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_TOOLBAR)), m_instance,
-        nullptr);
-    if (!toolbar) return nullptr;
-    SendMessageW(toolbar, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
-    auto addButton = [toolbar](int id, const wchar_t *text) {
-        TBBUTTON button{};
-        button.iBitmap = I_IMAGENONE;
-        button.idCommand = id;
-        button.fsState = TBSTATE_ENABLED;
-        button.fsStyle = BTNS_BUTTON | BTNS_AUTOSIZE | BTNS_SHOWTEXT;
-        button.iString = static_cast<INT_PTR>(
-            SendMessageW(toolbar, TB_ADDSTRINGW, 0,
-                         reinterpret_cast<LPARAM>(text)));
-        SendMessageW(toolbar, TB_ADDBUTTONSW, 1,
-                     reinterpret_cast<LPARAM>(&button));
-    };
-    addButton(IDM_STEP_PREV, L"‹ Назад");
-    addButton(IDM_STEP_NEXT, L"Далее ›");
-    addButton(IDM_RESTART, L"Сначала");
-    TBBUTTON separator{};
-    separator.iBitmap = 1;
-    separator.fsStyle = BTNS_SEP;
-    SendMessageW(toolbar, TB_ADDBUTTONSW, 1,
-                 reinterpret_cast<LPARAM>(&separator));
-    addButton(IDM_NAV_OVERVIEW, L"К списку намазов");
-    return toolbar;
-}
-
 void MainWindow::createControls() {
-    m_toolbar = createToolbar();
+    // Standard push buttons in the top command bar.
+    m_barPrev = createButton(IDM_STEP_PREV, L"‹ Назад");
+    m_barNext = createButton(IDM_STEP_NEXT, L"Далее ›");
+    m_barRestart = createButton(IDM_RESTART, L"Сначала");
+    m_barOverview = createButton(IDM_NAV_OVERVIEW, L"К списку намазов");
 
     m_tree = CreateWindowExW(
         WS_EX_CLIENTEDGE, WC_TREEVIEWW, L"",
@@ -603,7 +573,8 @@ void MainWindow::applyFonts() {
     if (!m_titleFont) m_titleFont = m_boldFont;
 
     HWND baseControls[] = {
-        m_toolbar, m_tree, m_status, m_overviewSubtitle, m_prayerList,
+        m_barPrev, m_barNext, m_barRestart, m_barOverview,
+        m_tree, m_status, m_overviewSubtitle, m_prayerList,
         m_prayerDetail, m_prayerStart, m_player.counter, m_player.text,
         m_player.prev, m_player.restart, m_player.next, m_wudu.counter,
         m_wudu.text, m_wudu.prev, m_wudu.restart, m_wudu.next, m_posSubtitle,
@@ -634,7 +605,6 @@ void MainWindow::applyZOrder() {
     auto add = [&bottomToTop](HWND w) {
         if (w) bottomToTop.push_back(w);
     };
-    add(m_toolbar);
     add(m_status);
     add(m_tree);
     add(m_pagePanel);
@@ -671,6 +641,7 @@ void MainWindow::applyZOrder() {
         m_posList, m_posText,
         m_aboutList, m_aboutOpen,
         m_articleText, m_formText, m_suraText,
+        m_barPrev, m_barNext, m_barRestart, m_barOverview,
     };
     for (auto it = interactive.rbegin(); it != interactive.rend(); ++it) {
         add(*it);
@@ -1127,7 +1098,7 @@ void MainWindow::layoutAboutIndex(const RECT &inner, HDC dc, int fontH,
 }
 
 void MainWindow::layout() {
-    if (!m_hwnd || !m_status || !m_tree || !m_toolbar) return;
+    if (!m_hwnd || !m_status || !m_tree) return;
     RECT client{};
     GetClientRect(m_hwnd, &client);
     const int width = client.right - client.left;
@@ -1147,8 +1118,22 @@ void MainWindow::layout() {
     HDC dc = GetDC(m_hwnd);
     const int fontH = measureFontHeight(dc, m_font);
     const int titleH = measureFontHeight(dc, m_titleFont);
-    const int toolbarH = std::max(sx(28), fontH + sx(14));
-    MoveWindow(m_toolbar, 0, 0, width, toolbarH, TRUE);
+    const int toolbarH = std::max(sx(34), fontH + sx(18));
+    const int barBtnH = std::max(sx(26), fontH + sx(10));
+    const int barY = (toolbarH - barBtnH) / 2;
+    int barX = sx(8);
+    auto layoutBarButton = [&](HWND button, const wchar_t *text, int extraGap) {
+        if (!button) return;
+        barX += extraGap;
+        const int btnW = std::max(
+            sx(84), measureTextWidth(dc, m_font, text) + sx(30));
+        MoveWindow(button, barX, barY, btnW, barBtnH, TRUE);
+        barX += btnW + sx(6);
+    };
+    layoutBarButton(m_barPrev, L"‹ Назад", 0);
+    layoutBarButton(m_barNext, L"Далее ›", 0);
+    layoutBarButton(m_barRestart, L"Сначала", 0);
+    layoutBarButton(m_barOverview, L"К списку намазов", sx(12));
 
     const int pad = sx(8);
     const int contentTop = toolbarH + sx(4);
@@ -1575,7 +1560,6 @@ void MainWindow::updatePageVisibility() {
 }
 
 void MainWindow::updateToolbar() {
-    if (!m_toolbar) return;
     bool prev = false;
     bool next = false;
     bool restart = false;
@@ -1600,14 +1584,10 @@ void MainWindow::updateToolbar() {
             next = true;
         }
     }
-    auto enable = [this](int id, bool enabled) {
-        SendMessageW(m_toolbar, TB_ENABLEBUTTON, static_cast<WPARAM>(id),
-                     MAKELPARAM(enabled ? TRUE : FALSE, 0));
-    };
-    enable(IDM_STEP_PREV, prev);
-    enable(IDM_STEP_NEXT, next);
-    enable(IDM_RESTART, restart);
-    enable(IDM_NAV_OVERVIEW, true);
+    if (m_barPrev) EnableWindow(m_barPrev, prev ? TRUE : FALSE);
+    if (m_barNext) EnableWindow(m_barNext, next ? TRUE : FALSE);
+    if (m_barRestart) EnableWindow(m_barRestart, restart ? TRUE : FALSE);
+    if (m_barOverview) EnableWindow(m_barOverview, TRUE);
 }
 
 void MainWindow::focusPageDefault() {

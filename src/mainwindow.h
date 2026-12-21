@@ -98,7 +98,6 @@ private:
     HWND createBitmapStatic(int id);
     HWND createProgress(int id);
     HWND createListView(int id, DWORD extraStyle, DWORD viewStyle);
-    HWND createToolbar();
     void applyFonts();
     void applyZOrder();
 
@@ -178,7 +177,10 @@ private:
 
     HMENU m_menu = nullptr;
     HWND m_hwnd = nullptr;
-    HWND m_toolbar = nullptr;
+    HWND m_barPrev = nullptr;
+    HWND m_barNext = nullptr;
+    HWND m_barRestart = nullptr;
+    HWND m_barOverview = nullptr;
     HWND m_tree = nullptr;
     HWND m_pagePanel = nullptr;
     HWND m_status = nullptr;
