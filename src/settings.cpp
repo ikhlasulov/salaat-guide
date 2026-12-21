@@ -47,7 +47,7 @@ void AppSettings::clamp() {
     if (!isValidPrayerKey(lastPrayer)) lastPrayer = "fajr";
     lastPrayerStep = std::clamp(lastPrayerStep, 0, 60);
     lastWuduStep = std::clamp(lastWuduStep, 0, 8);
-    lastPosition = std::clamp(lastPosition, 0, 8);
+    lastPosition = std::clamp(lastPosition, 0, 7);
     lastArticle = std::clamp(lastArticle, 0, 5);
     windowW = std::max(1000, windowW);
     windowH = std::max(700, windowH);

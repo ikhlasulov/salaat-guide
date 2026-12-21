@@ -142,7 +142,7 @@ void testSettings() {
     CHECK(loaded.lastPrayer == "fajr");
     CHECK(loaded.lastPrayerStep == 0);
     CHECK(loaded.lastWuduStep == 8);
-    CHECK(loaded.lastPosition == 8);
+    CHECK(loaded.lastPosition == 7);
     CHECK(loaded.lastArticle == 0);
     CHECK(loaded.windowW == 1000 && loaded.windowH == 700);
 

@@ -269,7 +269,7 @@ bool MainWindow::onCreate() {
     m_prayerFinished = false;
     m_wuduStep = restore ? std::clamp(m_settings->lastWuduStep, 0, 8) : 0;
     m_wuduFinished = false;
-    m_positionSelected = restore ? std::clamp(m_settings->lastPosition, 0, 8) : 0;
+    m_positionSelected = restore ? std::clamp(m_settings->lastPosition, 0, 7) : 0;
     m_articleSelected = restore ? std::clamp(m_settings->lastArticle, 0, 5) : 0;
     m_aboutSelected = m_articleSelected;
 
