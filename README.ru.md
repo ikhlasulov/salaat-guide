@@ -85,33 +85,8 @@ Islamic Library перенесён на Win32 как отдельная полн
 ## Скриншоты
 
 | Обзор с деревом навигации | Пошаговый урок |
-|---|---|---|
+|---|---|
 | ![Обзор](README/main.png) | ![Шаг](README/step.png) |
-
-| Такбир с арабским оригиналом | Кыям (вписан без прокрутки) |
-|---|---|
-| ![Такбир](README/takbir.png) | ![Кыям](README/step3.png) |
-
-| Джалса (оригинал inNamaz) | Омовение (вуду) |
-|---|---|
-| ![Джалса](README/jalsa.png) | ![Омовение](README/wudu.png) |
-
-| Позы намаза (8 оригиналов) | Всё о намазе: статьи |
-|---|---|
-| ![Позы](README/positions.png) | ![О намазе](README/about.png) |
-
-| Страница статьи | Формулы |
-|---|---|
-| ![Статья](README/article.png) | ![Формулы](README/formulas.png) |
-
-| Короткие суры (арабский + транслитерация) | Урок завершён |
-|---|---|
-| ![Суры](README/surahs.png) | ![Финиш](README/finish.png) |
-
-<p align="center">
-  <img src="README/finish.png" alt="Урок завершён" width="440"/>
-  <img src="README/about-dialog.png" alt="О программе" width="440"/>
-</p>
 
 ## Запуск
 

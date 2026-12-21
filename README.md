@@ -86,31 +86,6 @@ colours and fonts.
 |---|---|
 | ![Overview](README/main.png) | ![Step](README/step.png) |
 
-| Takbir with Arabic original | Qiyam (fitted, no scrolling) |
-|---|---|
-| ![Takbir](README/takbir.png) | ![Qiyam](README/step3.png) |
-
-| Jalsa (original inNamaz illustration) | Ablution (wudu) |
-|---|---|
-| ![Jalsa](README/jalsa.png) | ![Wudu](README/wudu.png) |
-
-| Prayer positions (8 originals) | About the prayer: articles |
-|---|---|
-| ![Positions](README/positions.png) | ![About](README/about.png) |
-
-| Article page | Formulas |
-|---|---|
-| ![Article](README/article.png) | ![Formulas](README/formulas.png) |
-
-| Short surahs (Arabic + transliteration) | Lesson finished |
-|---|---|
-| ![Surahs](README/surahs.png) | ![Finish](README/finish.png) |
-
-<p align="center">
-  <img src="README/finish.png" alt="Lesson finished" width="440"/>
-  <img src="README/about-dialog.png" alt="About dialog" width="440"/>
-</p>
-
 ## Installation
 
 ### Installer
