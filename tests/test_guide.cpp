@@ -151,7 +151,7 @@ void testSettings() {
     CHECK(loaded.lastWuduStep == 8);
     CHECK(loaded.lastPosition == 7);
     CHECK(loaded.lastArticle == 0);
-    CHECK(loaded.windowW == 860 && loaded.windowH == 560);
+    CHECK(loaded.windowW == 780 && loaded.windowH == 520);
 
     // Migrate settings from the first tab-based layout.
     settingsFromJson(Json::parse(

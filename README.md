@@ -33,9 +33,9 @@ and short surahs with verified Arabic originals and transliteration.
 
 Everything is embedded in the executable as compressed resources; no data
 files, network connection, account or telemetry are needed. The interface uses
-only standard system controls of the Windows XP–11 era (menu, text toolbar,
-navigation tree, lists, RichEdit, status bar) and follows the system theme,
-colours and fonts.
+only standard system controls of the Windows XP–7 era (menu, navigation tree,
+lists, RichEdit, progress bar, standard buttons) on the dialog face colour and
+follows the system theme, colours and fonts.
 
 <p align="center">
   <img src="README/screenshot-main.png" alt="Salaat Guide — prayers" width="900"/>
@@ -43,10 +43,12 @@ colours and fonts.
 
 ## Features
 
-- **Navigation tree and command bar** — a persistent tree on the left lists all
-  six prayers with their steps, ablution with its nine steps, positions,
-  articles, formulas and short surahs; the command bar of standard push buttons and the menu give quick
-  access to previous/next/restart step and the prayer list.
+- **Compact navigation tree** — the tree on the left lists only content
+  sections: `Намаз` with the six prayers, ablution, positions, `О намазе`
+  with six articles, formulas and short surahs (lesson steps are not tree
+  nodes). The overview shows a prayer list, description and “Открыть урок”;
+  lessons are pages with a progress bar and local “Назад / Начать сначала”
+  and “Далее / Завершить / Готово” buttons. There is no toolbar or status bar.
 - **Six prayers step by step** — Fajr (17 steps), Dhuhr (30), Asr (30),
   Maghrib (24), Isha (30) and Vitr (25) with rak'at labels, verified Arabic
   originals, transliteration, explanations and original illustrations.
@@ -72,11 +74,12 @@ colours and fonts.
   starts a lesson, `Esc` returns to the previous level, `Ctrl+1`…`Ctrl+6`
   switch sections; the last position and window placement are restored on the
   next launch (can be disabled in `Вид → Открывать последнее место`).
-- **Native interface**: menu, text buttons, `SysTabControl32`,
-  `SysListView32`, RichEdit, progress bar, status bar and a resource dialog.
-  System colours, system font and system theme are used; there is no custom
-  drawing, owner-draw controls or HTML/WebView engine. The only icons are the
-  application icon and the content illustrations of the guide.
+- **Native interface**: menu, `SysTreeView32` on the left, grey content
+  area, `SysListView32`, RichEdit, progress bar, standard buttons and a
+  resource dialog. System colours, system font (`lfMessageFont` and its bold
+  variant) and system theme are used; there is no custom drawing, no
+  owner-draw controls, no white page panels and no HTML/WebView engine. The
+  only icons are the application icon and the content illustrations.
 - **Offline and private**: all texts and illustrations are in the executable;
   the application never accesses the network and collects no data.
 
@@ -172,9 +175,11 @@ make test
 ```
 
 Expected result: `6715 passed, 0 failed`. `./test-wine.sh` runs the same tests
-under Wine and launches the application in Wine/Xvfb, writing screenshots to
-`tests/out/` (`app.png`, `step.png`, `step2.png`, `jalsa.png`, `wudu.png`,
-`positions.png`, `about.png`, `formulas.png`, `surahs.png`, `finish.png`,
+under Wine and launches the application in Wine/Xvfb (with the classic Wine
+appearance: winecfg → Desktop Integration → No Theme), writing screenshots to
+`tests/out/` (`app.png`, `step.png`, `step2.png`, `step3.png`, `jalsa.png`,
+`salam.png`, `wudu.png`, `wudu2.png`, `positions.png`, `about.png`,
+`article.png`, `formulas.png`, `surahs.png`, `finish.png`,
 `about_dialog.png`).
 
 ## Data

@@ -22,8 +22,8 @@ struct AppSettings {
     bool windowSaved = false;
     int windowX = 0;
     int windowY = 0;
-    int windowW = 1140;
-    int windowH = 760;
+    int windowW = 1100;
+    int windowH = 720;
     bool windowMaximized = false;
 
     bool load(const std::wstring &path);

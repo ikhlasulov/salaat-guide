@@ -40,9 +40,9 @@ enum class PageKind {
 
 // Main window built exclusively from standard Windows controls. See
 // IMPORTANT.md: no owner-drawn controls, custom colours or custom icons.
-// Structure: menu -> toolbar -> navigation tree (left) + white content page
-// (right) -> status bar. Illustrations are content images displayed by
-// standard STATIC bitmap controls and a standard ImageList.
+// Structure: menu -> navigation tree (left) + grey content area (right).
+// Illustrations are content images displayed by standard STATIC bitmap
+// controls and a standard ImageList.
 class MainWindow {
 public:
     MainWindow(HINSTANCE instance, AppSettings *settings, GuideData *guide,
@@ -59,9 +59,7 @@ private:
     enum class TreeNodeKind {
         Overview,
         Prayer,
-        PrayerStep,
         Wudu,
-        WuduStep,
         Positions,
         About,
         Article,
@@ -93,7 +91,7 @@ private:
 
     void createControls();
     HWND createStatic(int id, const wchar_t *text, DWORD style);
-    HWND createButton(int id, const wchar_t *text);
+    HWND createButton(int id, const wchar_t *text, bool defaultButton = false);
     HWND createRichEdit(int id, bool scrollable = true);
     HWND createBitmapStatic(int id);
     HWND createProgress(int id);
@@ -110,16 +108,14 @@ private:
     void onTreeSelectionChanged();
 
     void layout();
-    int layoutHeading(const RECT &inner, HWND title, HWND subtitle, HDC dc,
-                      int fontH, int titleH);
-    void layoutOverview(const RECT &inner, HDC dc, int fontH, int titleH);
+    void layoutOverview(const RECT &inner, HDC dc, int fontH, int headingH);
     void layoutPlayer(const RECT &inner, PlayerUi &ui,
                       const std::vector<std::string> &images, bool vertical,
-                      bool prayerPlayer, HDC dc, int fontH, int titleH);
-    void layoutPositions(const RECT &inner, HDC dc, int fontH, int titleH);
-    void layoutAboutIndex(const RECT &inner, HDC dc, int fontH, int titleH);
+                      bool prayerPlayer, HDC dc, int fontH, int headingH);
+    void layoutPositions(const RECT &inner, HDC dc, int fontH, int headingH);
+    void layoutAboutIndex(const RECT &inner, HDC dc, int fontH, int headingH);
     void layoutSimplePage(const RECT &inner, HWND title, HWND subtitle,
-                          HWND text, HDC dc, int fontH, int titleH);
+                          HWND text, HDC dc, int fontH, int headingH);
 
     void populatePrayerList();
     void populatePositionsList();
@@ -139,9 +135,7 @@ private:
     void refreshActivePage();
     void focusPageDefault();
     void updatePageVisibility();
-    void updateToolbar();
     void updateMenuChecks();
-    void updateStatusBar();
     void refreshWindowTitle();
 
     void executeCommand(int id);
@@ -178,13 +172,7 @@ private:
 
     HMENU m_menu = nullptr;
     HWND m_hwnd = nullptr;
-    HWND m_barPrev = nullptr;
-    HWND m_barNext = nullptr;
-    HWND m_barRestart = nullptr;
-    HWND m_barOverview = nullptr;
     HWND m_tree = nullptr;
-    HWND m_pagePanel = nullptr;
-    HWND m_status = nullptr;
 
     // Overview page (prayer list).
     HWND m_overviewTitle = nullptr;
@@ -233,23 +221,20 @@ private:
     HTREEITEM m_treeFormulas = nullptr;
     HTREEITEM m_treeSurahs = nullptr;
     std::vector<HTREEITEM> m_prayerNodes;
-    std::vector<std::vector<HTREEITEM>> m_prayerStepNodes;
-    std::vector<HTREEITEM> m_wuduStepNodes;
     std::vector<HTREEITEM> m_articleNodes;
     std::vector<TreeNodeData> m_treeData;
     bool m_suppressTreeEvents = false;
 
     HFONT m_font = nullptr;
     HFONT m_boldFont = nullptr;
-    HFONT m_titleFont = nullptr;
     std::wstring m_systemFace = L"Segoe UI";
     bool m_richEditReady = false;
     bool m_deferTextFit = false;
     bool m_playerOverflow = false;
 
     int m_dpi = 96;
-    int m_minTrackWidth = 1000;
-    int m_minTrackHeight = 700;
+    int m_minTrackWidth = 780;
+    int m_minTrackHeight = 520;
 
     // View state.
     PageKind m_page = PageKind::Overview;

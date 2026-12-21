@@ -29,9 +29,7 @@
 #define IDM_ABOUT 40050
 
 // Main window frame.
-#define IDC_TOOLBAR 1101
 #define IDC_TREE 1102
-#define IDC_STATUS 1103
 
 // Overview page (prayer list).
 #define IDC_OVERVIEW_TITLE 1201

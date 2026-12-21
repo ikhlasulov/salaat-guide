@@ -14,6 +14,8 @@ IDR_MAINMENU MENU
 BEGIN
     POPUP "&Намаз"
     BEGIN
+        MENUITEM "Все &уроки\tCtrl+1", IDM_NAV_OVERVIEW
+        MENUITEM SEPARATOR
         MENUITEM "&Фаджр намаз", IDM_PRAYER_FAJR
         MENUITEM "&Зухр намаз", IDM_PRAYER_DHUHR
         MENUITEM "&Аср намаз", IDM_PRAYER_ASR
@@ -21,23 +23,22 @@ BEGIN
         MENUITEM "&Иша намаз", IDM_PRAYER_ISHA
         MENUITEM "&Витр намаз", IDM_PRAYER_VITIR
         MENUITEM SEPARATOR
-        MENUITEM "&К списку намазов", IDM_NAV_OVERVIEW
-        MENUITEM SEPARATOR
         MENUITEM "В&ыход", IDM_EXIT
     END
-    POPUP "&Переход"
+    POPUP "&Урок"
     BEGIN
-        MENUITEM "&Намаз\tCtrl+1", IDM_NAV_OVERVIEW
+        MENUITEM "&Назад", IDM_STEP_PREV
+        MENUITEM "&Далее", IDM_STEP_NEXT
+        MENUITEM "Начать &сначала", IDM_RESTART
+    END
+    POPUP "&Разделы"
+    BEGIN
         MENUITEM "&Омовение (вуду)\tCtrl+2", IDM_NAV_WUDU
         MENUITEM "&Позы намаза\tCtrl+3", IDM_NAV_POSITIONS
         MENUITEM "О &намазе\tCtrl+4", IDM_NAV_ABOUT
         MENUITEM SEPARATOR
         MENUITEM "&Формулы\tCtrl+5", IDM_NAV_FORMULAS
         MENUITEM "&Короткие суры\tCtrl+6", IDM_NAV_SURAHS
-        MENUITEM SEPARATOR
-        MENUITEM "&Предыдущий шаг", IDM_STEP_PREV
-        MENUITEM "&Следующий шаг", IDM_STEP_NEXT
-        MENUITEM "Начать &сначала", IDM_RESTART
     END
     POPUP "&Вид"
     BEGIN
@@ -62,13 +63,13 @@ BEGIN
     "6", IDM_NAV_SURAHS, VIRTKEY, CONTROL
 END
 
-IDD_ABOUT DIALOGEX 0, 0, 336, 230
+IDD_ABOUT DIALOGEX 0, 0, 300, 170
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "О программе"
+CAPTION "О программе Salaat Guide"
 FONT 9, "Segoe UI"
 BEGIN
-    CONTROL "", IDC_ABOUT_ICON, "Static", SS_ICON, 14, 12, 32, 32
-    LTEXT "Salaat Guide", IDC_ABOUT_BOX_TITLE, 54, 14, 268, 12
-    LTEXT "", IDC_ABOUT_DIALOG_TEXT, 14, 52, 308, 140, SS_LEFT
-    DEFPUSHBUTTON "ОК", IDOK, 270, 202, 52, 14
+    CONTROL "", IDC_ABOUT_ICON, "Static", SS_ICON, 7, 7, 22, 22
+    LTEXT "Salaat Guide", IDC_ABOUT_BOX_TITLE, 34, 9, 256, 10
+    LTEXT "", IDC_ABOUT_DIALOG_TEXT, 7, 38, 286, 110, SS_LEFT | SS_NOPREFIX
+    DEFPUSHBUTTON "ОК", IDOK, 241, 149, 52, 14
 END

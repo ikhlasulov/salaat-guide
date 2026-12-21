@@ -26,6 +26,52 @@ if [ ! -d "$WINEPREFIX" ]; then
     xvfb-run -a wineboot --init >/dev/null 2>&1 || true
     wineserver -w || true
 fi
+# Desktop Integration -> No Theme: classic Win32 colours and controls instead
+# of the built-in Wine Light theme (same registry changes as winecfg).
+cat > "$TMPROOT/no-theme.reg" <<'REG'
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\Control Panel\Colors]
+"ActiveBorder"="212 208 200"
+"ActiveTitle"="10 36 106"
+"AppWorkSpace"="128 128 128"
+"Background"="58 110 165"
+"ButtonAlternateFace"="181 181 181"
+"ButtonDkShadow"="64 64 64"
+"ButtonFace"="212 208 200"
+"ButtonHilight"="255 255 255"
+"ButtonLight"="212 208 200"
+"ButtonShadow"="128 128 128"
+"ButtonText"="0 0 0"
+"GradientActiveTitle"="166 202 240"
+"GradientInactiveTitle"="192 192 192"
+"GrayText"="128 128 128"
+"Hilight"="10 36 106"
+"HilightText"="255 255 255"
+"HotTrackingColor"="0 0 200"
+"InactiveBorder"="212 208 200"
+"InactiveTitle"="128 128 128"
+"InactiveTitleText"="212 208 200"
+"InfoText"="0 0 0"
+"InfoWindow"="255 255 225"
+"Menu"="212 208 200"
+"MenuBar"="212 208 200"
+"MenuHilight"="10 36 106"
+"MenuText"="0 0 0"
+"Scrollbar"="212 208 200"
+"TitleText"="255 255 255"
+"Window"="255 255 255"
+"WindowFrame"="0 0 0"
+"WindowText"="0 0 0"
+
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ThemeManager]
+"ThemeActive"="0"
+"ColorName"=-
+"DllName"=-
+"LoadedBefore"=-
+"SizeName"=-
+REG
+xvfb-run -a wine reg import "$TMPROOT/no-theme.reg" >/dev/null 2>&1 || true
 
 echo "== unit tests =="
 (cd build && xvfb-run -a wine test_guide.exe)
@@ -43,6 +89,8 @@ export SALAAT_GUIDE_DATA_DIR="Z:$(echo "$DATA" | sed 's#/#\\\\#g')"
 xvfb-run -a -s "-screen 0 1280x900x24" bash -lc '
     set -e
     shot() {
+        xdotool mousemove 1250 880 2>/dev/null || true
+        sleep 0.15
         if command -v import >/dev/null 2>&1; then
             import -window root "$1" 2>/dev/null || true
         elif command -v ffmpeg >/dev/null 2>&1; then

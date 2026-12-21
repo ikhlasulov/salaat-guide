@@ -23,8 +23,7 @@
 
 namespace {
 
-const wchar_t *const kWindowTitle = L"Salaat Guide — Намаз";
-const wchar_t *const kAppVersion = APP_VERSION;
+const wchar_t *const kWindowTitle = L"Salaat Guide";
 
 std::wstring controlText(HWND control) {
     if (!control) return {};
@@ -61,12 +60,24 @@ int measureFontHeight(HDC dc, HFONT font) {
     return metrics.tmHeight;
 }
 
-void addListColumn(HWND list, int index, const wchar_t *title, int width) {
+int measureWrappedHeight(HDC dc, HFONT font, const std::wstring &text,
+                         int width) {
+    if (!dc || !font) return 20;
+    HGDIOBJ oldFont = SelectObject(dc, font);
+    RECT rc{0, 0, std::max(1, width), 0};
+    DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &rc,
+              DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+    SelectObject(dc, oldFont);
+    return std::max(1, static_cast<int>(rc.bottom - rc.top));
+}
+
+void addListColumn(HWND list, int index, const wchar_t *title, int width,
+                   int fmt = LVCFMT_LEFT) {
     LVCOLUMNW column{};
     column.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_FMT | LVCF_SUBITEM;
     column.pszText = const_cast<wchar_t *>(title);
     column.cx = width;
-    column.fmt = LVCFMT_LEFT;
+    column.fmt = fmt;
     column.iSubItem = index;
     ListView_InsertColumn(list, index, &column);
 }
@@ -167,8 +178,8 @@ bool MainWindow::create(int showCommand) {
     int height = MulDiv(m_settings->windowH, screenDpi, 96);
     int x = CW_USEDEFAULT;
     int y = CW_USEDEFAULT;
-    if (m_settings->windowSaved && m_settings->windowW >= 860
-        && m_settings->windowH >= 560) {
+    if (m_settings->windowSaved && m_settings->windowW >= 780
+        && m_settings->windowH >= 520) {
         const int savedX = MulDiv(m_settings->windowX, screenDpi, 96);
         const int savedY = MulDiv(m_settings->windowY, screenDpi, 96);
         RECT proposed{savedX, savedY, savedX + width, savedY + height};
@@ -335,8 +346,7 @@ void MainWindow::onDestroy() {
         ImageList_Destroy(m_positionImageList);
         m_positionImageList = nullptr;
     }
-    if (m_titleFont && m_titleFont != m_font) DeleteObject(m_titleFont);
-    if (m_boldFont && m_boldFont != m_font && m_boldFont != m_titleFont) {
+    if (m_boldFont && m_boldFont != m_font) {
         DeleteObject(m_boldFont);
     }
     if (m_font
@@ -346,7 +356,6 @@ void MainWindow::onDestroy() {
     }
     m_font = nullptr;
     m_boldFont = nullptr;
-    m_titleFont = nullptr;
     m_hwnd = nullptr;
     m_menu = nullptr;
 }
@@ -368,7 +377,6 @@ void MainWindow::fitActivePlayerText() {
     } else if (m_page == PageKind::Wudu) {
         applyPlayerText(m_wudu, false);
     }
-    updateStatusBar();
 }
 
 HWND MainWindow::createStatic(int id, const wchar_t *text, DWORD style) {
@@ -379,11 +387,13 @@ HWND MainWindow::createStatic(int id, const wchar_t *text, DWORD style) {
         m_instance, nullptr);
 }
 
-HWND MainWindow::createButton(int id, const wchar_t *text) {
+HWND MainWindow::createButton(int id, const wchar_t *text,
+                              bool defaultButton) {
     return CreateWindowExW(
         0, L"BUTTON", text,
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_CLIPSIBLINGS | BS_PUSHBUTTON, 0,
-        0, 0, 0, m_hwnd,
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_CLIPSIBLINGS
+            | (defaultButton ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON),
+        0, 0, 0, 0, m_hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), m_instance, nullptr);
 }
 
@@ -432,42 +442,29 @@ HWND MainWindow::createListView(int id, DWORD extraStyle, DWORD viewStyle) {
 }
 
 void MainWindow::createControls() {
-    // Standard push buttons in the top command bar.
-    m_barPrev = createButton(IDM_STEP_PREV, L"‹ Назад");
-    m_barNext = createButton(IDM_STEP_NEXT, L"Далее ›");
-    m_barRestart = createButton(IDM_RESTART, L"Сначала");
-    m_barOverview = createButton(IDM_NAV_OVERVIEW, L"К списку намазов");
-
     m_tree = CreateWindowExW(
         WS_EX_CLIENTEDGE, WC_TREEVIEWW, L"",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_CLIPSIBLINGS | TVS_HASLINES
-            | TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS
-            | TVS_NOHSCROLL,
+            | TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS,
         0, 0, 0, 0, m_hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_TREE)), m_instance,
         nullptr);
 
-    // Standard static control gives the content page an opaque white
-    // background without any custom painting.
-    m_pagePanel = CreateWindowExW(
-        0, L"STATIC", L"",
-        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | SS_WHITERECT, 0, 0, 0, 0,
-        m_hwnd, nullptr, m_instance, nullptr);
-
     // ---- Overview page (prayer list) ------------------------------------
-    m_overviewTitle = createStatic(IDC_OVERVIEW_TITLE, L"Намаз",
-                                   SS_LEFT | SS_NOPREFIX);
-    m_overviewSubtitle = createStatic(IDC_OVERVIEW_SUBTITLE,
-                                      L"Пошаговое обучение совершению молитвы",
-                                      SS_LEFT | SS_NOPREFIX);
+    m_overviewTitle = createStatic(IDC_OVERVIEW_TITLE, L"Уроки намаза",
+                                   SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
+    m_overviewSubtitle =
+        createStatic(IDC_OVERVIEW_SUBTITLE,
+                     L"Выберите намаз, чтобы открыть пошаговый урок.",
+                     SS_LEFT | SS_NOPREFIX);
     m_prayerList = createListView(
         IDC_PRAYER_LIST, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER,
         LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS);
     addListColumn(m_prayerList, 0, L"Намаз", 150);
-    addListColumn(m_prayerList, 1, L"Ракааты", 70);
+    addListColumn(m_prayerList, 1, L"Ракааты", 70, LVCFMT_RIGHT);
     addListColumn(m_prayerList, 2, L"Время", 96);
     m_prayerDetail = createRichEdit(IDC_PRAYER_DETAIL);
-    m_prayerStart = createButton(IDC_PRAYER_START, L"Открыть урок");
+    m_prayerStart = createButton(IDC_PRAYER_START, L"Открыть урок", true);
 
     // ---- Step player for a prayer ---------------------------------------
     m_player.title = createStatic(IDC_STEP_TITLE, L"",
@@ -479,9 +476,9 @@ void MainWindow::createControls() {
     m_player.image1 = createBitmapStatic(IDC_STEP_IMAGE1);
     m_player.image2 = createBitmapStatic(IDC_STEP_IMAGE2);
     m_player.text = createRichEdit(IDC_STEP_TEXT, false);
-    m_player.prev = createButton(IDC_STEP_PREV, L"‹ Назад");
-    m_player.restart = createButton(IDC_STEP_RESTART, L"Сначала");
-    m_player.next = createButton(IDC_STEP_NEXT, L"Далее ›");
+    m_player.prev = createButton(IDC_STEP_PREV, L"Назад");
+    m_player.restart = createButton(IDC_STEP_RESTART, L"Начать сначала");
+    m_player.next = createButton(IDC_STEP_NEXT, L"Далее", true);
 
     // ---- Wudu (taharat) player ------------------------------------------
     m_wudu.title = createStatic(IDC_WUDU_TITLE, L"",
@@ -493,45 +490,49 @@ void MainWindow::createControls() {
     m_wudu.image1 = createBitmapStatic(IDC_WUDU_IMAGE1);
     m_wudu.image2 = createBitmapStatic(IDC_WUDU_IMAGE2);
     m_wudu.text = createRichEdit(IDC_WUDU_TEXT, false);
-    m_wudu.prev = createButton(IDC_WUDU_PREV, L"‹ Назад");
-    m_wudu.restart = createButton(IDC_WUDU_RESTART, L"Сначала");
-    m_wudu.next = createButton(IDC_WUDU_NEXT, L"Далее ›");
+    m_wudu.prev = createButton(IDC_WUDU_PREV, L"Назад");
+    m_wudu.restart = createButton(IDC_WUDU_RESTART, L"Начать сначала");
+    m_wudu.next = createButton(IDC_WUDU_NEXT, L"Далее", true);
 
     // ---- Positions page --------------------------------------------------
     m_posTitle = createStatic(IDC_POS_TITLE, L"Позы намаза",
-                              SS_LEFT | SS_NOPREFIX);
-    m_posSubtitle = createStatic(IDC_POS_SUBTITLE,
-                                 L"Пошаговое изучение позиций",
-                                 SS_LEFT | SS_NOPREFIX);
+                              SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
+    m_posSubtitle =
+        createStatic(IDC_POS_SUBTITLE,
+                     L"Выберите позу, чтобы увидеть иллюстрацию и описание.",
+                     SS_LEFT | SS_NOPREFIX);
     m_posList = createListView(
         IDC_POS_LIST, LVS_EX_DOUBLEBUFFER,
         LVS_ICON | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_AUTOARRANGE);
     m_posImage = createBitmapStatic(IDC_POS_IMAGE);
-    m_posName = createStatic(IDC_POS_NAME, L"", SS_LEFT | SS_NOPREFIX);
-    m_posText = createRichEdit(IDC_POS_TEXT);
+    m_posName = createStatic(IDC_POS_NAME, L"",
+                             SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
+    m_posText = createStatic(IDC_POS_TEXT, L"", SS_LEFT | SS_NOPREFIX);
 
     // ---- About the prayer: index page -----------------------------------
-    m_aboutTitleBar = createStatic(IDC_ABOUT_TITLE_BAR, L"Все о намазе",
-                                   SS_LEFT | SS_NOPREFIX);
-    m_aboutSubtitle = createStatic(IDC_ABOUT_SUBTITLE, L"Правила и объяснения",
-                                   SS_LEFT | SS_NOPREFIX);
+    m_aboutTitleBar = createStatic(IDC_ABOUT_TITLE_BAR, L"О намазе",
+                                   SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
+    m_aboutSubtitle =
+        createStatic(IDC_ABOUT_SUBTITLE,
+                     L"Выберите тему, чтобы открыть статью.",
+                     SS_LEFT | SS_NOPREFIX);
     m_aboutList = createListView(
         IDC_ABOUT_LIST, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER,
         LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS);
     addListColumn(m_aboutList, 0, L"Тема", 260);
     addListColumn(m_aboutList, 1, L"О чём", 420);
-    m_aboutOpen = createButton(IDC_ABOUT_OPEN, L"Открыть статью");
+    m_aboutOpen = createButton(IDC_ABOUT_OPEN, L"Открыть статью", true);
 
     // ---- Article page ----------------------------------------------------
     m_articleTitle = createStatic(IDC_ARTICLE_TITLE, L"",
-                                  SS_LEFT | SS_NOPREFIX);
+                                  SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
     m_articleSubtitle = createStatic(IDC_ARTICLE_SUBTITLE, L"",
                                      SS_LEFT | SS_NOPREFIX);
     m_articleText = createRichEdit(IDC_ARTICLE_TEXT);
 
     // ---- Formulas page ---------------------------------------------------
-    m_formTitle = createStatic(IDC_FORM_TITLE, L"Произносимые формулы",
-                               SS_LEFT | SS_NOPREFIX);
+    m_formTitle = createStatic(IDC_FORM_TITLE, L"Формулы",
+                               SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
     m_formSubtitle = createStatic(
         IDC_FORM_SUBTITLE,
         L"Такбир, сана, ташаххуд, салават и дуа в одном месте.",
@@ -539,18 +540,12 @@ void MainWindow::createControls() {
     m_formText = createRichEdit(IDC_FORM_TEXT);
 
     // ---- Short surahs page ----------------------------------------------
-    m_suraTitle = createStatic(IDC_SURA_TITLE, L"Короткие суры для намаза",
-                               SS_LEFT | SS_NOPREFIX);
+    m_suraTitle = createStatic(IDC_SURA_TITLE, L"Короткие суры",
+                               SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
     m_suraSubtitle = createStatic(IDC_SURA_SUBTITLE,
                                   L"Транслитерация четырёх сур.",
                                   SS_LEFT | SS_NOPREFIX);
     m_suraText = createRichEdit(IDC_SURA_TEXT);
-
-    m_status = CreateWindowExW(
-        0, STATUSCLASSNAMEW, L"", WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP, 0, 0,
-        0, 0, m_hwnd,
-        reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_STATUS)), m_instance,
-        nullptr);
 }
 
 void MainWindow::applyFonts() {
@@ -577,19 +572,12 @@ void MainWindow::applyFonts() {
     m_boldFont = CreateFontIndirectW(&boldLog);
     if (!m_boldFont) m_boldFont = m_font;
 
-    LOGFONTW titleLog = baseLog;
-    titleLog.lfWeight = FW_BOLD;
-    if (titleLog.lfHeight != 0) titleLog.lfHeight = titleLog.lfHeight * 4 / 3;
-    m_titleFont = CreateFontIndirectW(&titleLog);
-    if (!m_titleFont) m_titleFont = m_boldFont;
-
     HWND baseControls[] = {
-        m_barPrev, m_barNext, m_barRestart, m_barOverview,
-        m_tree, m_status, m_overviewSubtitle, m_prayerList,
-        m_prayerDetail, m_prayerStart, m_player.counter, m_player.text,
-        m_player.prev, m_player.restart, m_player.next, m_wudu.counter,
-        m_wudu.text, m_wudu.prev, m_wudu.restart, m_wudu.next, m_posSubtitle,
-        m_posList, m_posText, m_aboutSubtitle, m_aboutList, m_aboutOpen,
+        m_tree, m_overviewSubtitle, m_prayerList, m_prayerDetail,
+        m_prayerStart, m_player.counter, m_player.text, m_player.prev,
+        m_player.restart, m_player.next, m_wudu.counter, m_wudu.text,
+        m_wudu.prev, m_wudu.restart, m_wudu.next, m_posSubtitle, m_posList,
+        m_posText, m_aboutSubtitle, m_aboutList, m_aboutOpen,
         m_articleSubtitle, m_articleText, m_formSubtitle, m_formText,
         m_suraSubtitle, m_suraText,
     };
@@ -599,14 +587,14 @@ void MainWindow::applyFonts() {
                          reinterpret_cast<WPARAM>(m_font), TRUE);
         }
     }
-    HWND titleControls[] = {
+    HWND boldControls[] = {
         m_overviewTitle, m_player.title, m_wudu.title, m_posTitle,
         m_posName, m_aboutTitleBar, m_articleTitle, m_formTitle, m_suraTitle,
     };
-    for (HWND control : titleControls) {
+    for (HWND control : boldControls) {
         if (control) {
             SendMessageW(control, WM_SETFONT,
-                         reinterpret_cast<WPARAM>(m_titleFont), TRUE);
+                         reinterpret_cast<WPARAM>(m_boldFont), TRUE);
         }
     }
 }
@@ -616,9 +604,7 @@ void MainWindow::applyZOrder() {
     auto add = [&bottomToTop](HWND w) {
         if (w) bottomToTop.push_back(w);
     };
-    add(m_status);
     add(m_tree);
-    add(m_pagePanel);
 
     add(m_overviewTitle);
     add(m_overviewSubtitle);
@@ -636,6 +622,7 @@ void MainWindow::applyZOrder() {
     add(m_posSubtitle);
     add(m_posImage);
     add(m_posName);
+    add(m_posText);
     add(m_aboutTitleBar);
     add(m_aboutSubtitle);
     add(m_articleTitle);
@@ -649,10 +636,9 @@ void MainWindow::applyZOrder() {
         m_prayerList, m_prayerDetail, m_prayerStart,
         m_player.text, m_player.prev, m_player.restart, m_player.next,
         m_wudu.text, m_wudu.prev, m_wudu.restart, m_wudu.next,
-        m_posList, m_posText,
+        m_posList,
         m_aboutList, m_aboutOpen,
         m_articleText, m_formText, m_suraText,
-        m_barPrev, m_barNext, m_barRestart, m_barOverview,
     };
     for (auto it = interactive.rbegin(); it != interactive.rend(); ++it) {
         add(*it);
@@ -680,8 +666,6 @@ void MainWindow::buildTree() {
     TreeView_DeleteAllItems(m_tree);
     m_treeData.clear();
     m_prayerNodes.assign(m_guide->prayers().size(), nullptr);
-    m_prayerStepNodes.assign(m_guide->prayers().size(), {});
-    m_wuduStepNodes.clear();
     m_articleNodes.clear();
 
     m_treeRootOverview =
@@ -691,28 +675,10 @@ void MainWindow::buildTree() {
         m_prayerNodes[i] = addTreeItem(
             m_treeRootOverview, wide(prayer.name),
             {TreeNodeKind::Prayer, static_cast<int>(i), 0});
-        for (size_t s = 0; s < prayer.steps.size(); ++s) {
-            const GuideStep &step = prayer.steps[s];
-            std::wstring text = std::to_wstring(s + 1) + L". " + wide(step.title);
-            if (!step.label.empty()) text += L" · " + wide(step.label);
-            m_prayerStepNodes[i].push_back(addTreeItem(
-                m_prayerNodes[i], text,
-                {TreeNodeKind::PrayerStep, static_cast<int>(i),
-                 static_cast<int>(s)}));
-        }
     }
 
     m_treeWudu =
         addTreeItem(nullptr, L"Омовение (вуду)", {TreeNodeKind::Wudu, 0, 0});
-    const auto &wudu = m_guide->taharatSteps();
-    for (size_t s = 0; s < wudu.size(); ++s) {
-        const std::wstring text =
-            std::to_wstring(s + 1) + L". " + wide(wudu[s].title);
-        m_wuduStepNodes.push_back(addTreeItem(
-            m_treeWudu, text, {TreeNodeKind::WuduStep, 0,
-                               static_cast<int>(s)}));
-    }
-
     m_treePositions =
         addTreeItem(nullptr, L"Позы намаза", {TreeNodeKind::Positions, 0, 0});
     m_treeAbout = addTreeItem(nullptr, L"О намазе", {TreeNodeKind::About, 0, 0});
@@ -750,71 +716,36 @@ void MainWindow::selectTreeItem(HTREEITEM item) {
 
 void MainWindow::syncTreeToPage() {
     if (!m_tree) return;
-    auto collapsePrayers = [this](HTREEITEM keep) {
-        for (size_t i = 0; i < m_prayerNodes.size(); ++i) {
-            HTREEITEM node = m_prayerNodes[i];
-            if (node && node != keep) {
-                TreeView_Expand(m_tree, node, TVE_COLLAPSE);
-            }
-        }
-    };
-    const bool wuduPage = m_page == PageKind::Wudu;
+    if (m_treeRootOverview) {
+        TreeView_Expand(m_tree, m_treeRootOverview, TVE_EXPAND);
+    }
     const bool aboutPage =
         m_page == PageKind::AboutIndex || m_page == PageKind::Article;
-    if (!wuduPage && m_treeWudu) {
-        TreeView_Expand(m_tree, m_treeWudu, TVE_COLLAPSE);
-    }
-    if (!aboutPage && m_treeAbout) {
-        TreeView_Expand(m_tree, m_treeAbout, TVE_COLLAPSE);
+    if (m_treeAbout) {
+        TreeView_Expand(m_tree, m_treeAbout, aboutPage ? TVE_EXPAND
+                                                       : TVE_COLLAPSE);
     }
     switch (m_page) {
     case PageKind::Overview:
-        collapsePrayers(nullptr);
         selectTreeItem(m_treeRootOverview);
         break;
     case PageKind::Prayer: {
         if (m_prayerNodes.empty()) break;
         const int index = std::clamp(
             m_prayerSelected, 0, static_cast<int>(m_prayerNodes.size()) - 1);
-        HTREEITEM prayerNode = m_prayerNodes[static_cast<size_t>(index)];
-        collapsePrayers(prayerNode);
-        TreeView_Expand(m_tree, prayerNode, TVE_EXPAND);
-        const auto &steps = m_prayerStepNodes[static_cast<size_t>(index)];
-        if (!steps.empty()) {
-            int step = m_prayerStep;
-            if (m_prayerFinished) step = static_cast<int>(steps.size()) - 1;
-            step = std::clamp(step, 0, static_cast<int>(steps.size()) - 1);
-            selectTreeItem(steps[static_cast<size_t>(step)]);
-        }
+        selectTreeItem(m_prayerNodes[static_cast<size_t>(index)]);
         break;
     }
-    case PageKind::Wudu: {
-        if (!m_treeWudu) break;
-        collapsePrayers(nullptr);
-        TreeView_Expand(m_tree, m_treeWudu, TVE_EXPAND);
-        if (!m_wuduStepNodes.empty()) {
-            int step = m_wuduStep;
-            if (m_wuduFinished) {
-                step = static_cast<int>(m_wuduStepNodes.size()) - 1;
-            }
-            step = std::clamp(step, 0,
-                              static_cast<int>(m_wuduStepNodes.size()) - 1);
-            selectTreeItem(m_wuduStepNodes[static_cast<size_t>(step)]);
-        }
+    case PageKind::Wudu:
+        selectTreeItem(m_treeWudu);
         break;
-    }
     case PageKind::Positions:
-        collapsePrayers(nullptr);
         selectTreeItem(m_treePositions);
         break;
     case PageKind::AboutIndex:
-        collapsePrayers(nullptr);
-        TreeView_Expand(m_tree, m_treeAbout, TVE_EXPAND);
         selectTreeItem(m_treeAbout);
         break;
     case PageKind::Article: {
-        collapsePrayers(nullptr);
-        TreeView_Expand(m_tree, m_treeAbout, TVE_EXPAND);
         if (!m_articleNodes.empty()) {
             const int index = std::clamp(
                 m_articleSelected, 0,
@@ -824,11 +755,9 @@ void MainWindow::syncTreeToPage() {
         break;
     }
     case PageKind::Formulas:
-        collapsePrayers(nullptr);
         selectTreeItem(m_treeFormulas);
         break;
     case PageKind::Surahs:
-        collapsePrayers(nullptr);
         selectTreeItem(m_treeSurahs);
         break;
     }
@@ -850,14 +779,8 @@ void MainWindow::onTreeSelectionChanged() {
                            : 0,
                        false);
         break;
-    case TreeNodeKind::PrayerStep:
-        activatePrayer(data->index, data->step, false);
-        break;
     case TreeNodeKind::Wudu:
         activateWudu(m_wuduStep, false);
-        break;
-    case TreeNodeKind::WuduStep:
-        activateWudu(data->step, false);
         break;
     case TreeNodeKind::Positions:
         if (m_page != PageKind::Positions) activatePositions(m_positionSelected);
@@ -877,56 +800,84 @@ void MainWindow::onTreeSelectionChanged() {
     }
 }
 
-int MainWindow::layoutHeading(const RECT &inner, HWND title, HWND subtitle,
-                              HDC dc, int fontH, int titleH) {
-    (void)dc;
-    const int pad = sx(12);
-    const int x = inner.left + pad;
-    const int w = std::max<int>(sx(100), (inner.right - inner.left) - pad * 2);
-    int y = inner.top + pad;
-    if (title) MoveWindow(title, x, y, w, titleH + sx(4), TRUE);
-    y += titleH + sx(4) + sx(2);
-    if (subtitle) MoveWindow(subtitle, x, y, w, fontH + sx(4), TRUE);
-    y += fontH + sx(4) + sx(10);
-    return y;
-}
-
 void MainWindow::layoutSimplePage(const RECT &inner, HWND title, HWND subtitle,
-                                  HWND text, HDC dc, int fontH, int titleH) {
-    const int contentTop = layoutHeading(inner, title, subtitle, dc, fontH, titleH);
-    const int pad = sx(12);
-    const int x = inner.left + pad;
-    const int w = std::max<int>(sx(100), (inner.right - inner.left) - pad * 2);
-    const int h = std::max<int>(sx(60), inner.bottom - pad - contentTop);
-    if (text) MoveWindow(text, x, contentTop, w, h, TRUE);
+                                  HWND text, HDC dc, int fontH, int headingH) {
+    (void)dc;
+    const int x = inner.left;
+    const int w = std::max<int>(sx(100), inner.right - inner.left);
+    int y = inner.top;
+    if (title) {
+        MoveWindow(title, x, y, w, headingH + sx(2), TRUE);
+    }
+    y += headingH + sx(2);
+    if (subtitle && !controlText(subtitle).empty()) {
+        y += sx(4);
+        MoveWindow(subtitle, x, y, w, fontH + sx(2), TRUE);
+        y += fontH + sx(2);
+    }
+    y += sx(11);
+    if (text) {
+        MoveWindow(text, x, y, w, std::max<int>(sx(60), inner.bottom - y), TRUE);
+    }
 }
 
 void MainWindow::layoutOverview(const RECT &inner, HDC dc, int fontH,
-                                int titleH) {
-    const int contentTop =
-        layoutHeading(inner, m_overviewTitle, m_overviewSubtitle, dc, fontH, titleH);
-    const int pad = sx(12);
-    const int gap = sx(12);
-    const int contentBottom = inner.bottom - pad;
-    const int contentH = std::max<int>(sx(100), contentBottom - contentTop);
-    const int innerW = inner.right - inner.left;
-    const int leftW = std::clamp(innerW * 34 / 100, sx(300), sx(380));
-    MoveWindow(m_prayerList, inner.left + pad, contentTop, leftW, contentH, TRUE);
-    const int colWidth =
-        std::max(sx(80), leftW - sx(8) - sx(68) - sx(94));
-    ListView_SetColumnWidth(m_prayerList, 0, colWidth);
-    ListView_SetColumnWidth(m_prayerList, 1, sx(68));
-    ListView_SetColumnWidth(m_prayerList, 2, sx(94));
+                                int headingH) {
+    const int x = inner.left;
+    const int w = std::max<int>(sx(100), inner.right - inner.left);
+    int y = inner.top;
+    if (m_overviewTitle) {
+        MoveWindow(m_overviewTitle, x, y, w, headingH + sx(2), TRUE);
+    }
+    y += headingH + sx(2) + sx(4);
+    if (m_overviewSubtitle) {
+        MoveWindow(m_overviewSubtitle, x, y, w, fontH + sx(2), TRUE);
+    }
+    y += fontH + sx(2) + sx(11);
+    const int listTop = y;
 
-    const int detailX = inner.left + pad + leftW + gap;
-    const int detailW = std::max<int>(sx(180), inner.right - pad - detailX);
-    const int btnH = std::max(sx(26), fontH + sx(10));
-    const int btnW = std::max(
-        sx(140), measureTextWidth(dc, m_font, L"Открыть урок") + sx(34));
-    MoveWindow(m_prayerStart, detailX + detailW - btnW, contentBottom - btnH,
-               btnW, btnH, TRUE);
-    MoveWindow(m_prayerDetail, detailX, contentTop, detailW,
-               std::max<int>(sx(80), contentH - btnH - sx(10)), TRUE);
+    const int btnH = std::max(sx(23), fontH + sx(6));
+    const int descH = std::max(sx(64), fontH * 3 + sx(8));
+    const int buttonTextW = dc
+        ? measureTextWidth(dc, m_font, L"Открыть урок") : sx(80);
+    const int btnW = std::max(sx(75), buttonTextW + sx(24));
+    const int buttonY = inner.bottom - btnH;
+    if (m_prayerStart) {
+        MoveWindow(m_prayerStart, x + w - btnW, buttonY, btnW, btnH, TRUE);
+        const int selected =
+            ListView_GetNextItem(m_prayerList, -1, LVNI_SELECTED);
+        EnableWindow(m_prayerStart, selected >= 0 ? TRUE : FALSE);
+    }
+    const int descY = buttonY - sx(7) - descH;
+    if (m_prayerDetail) {
+        MoveWindow(m_prayerDetail, x, descY, w, descH, TRUE);
+    }
+    const int listH = std::max(sx(80), descY - sx(7) - listTop);
+    if (m_prayerList) {
+        MoveWindow(m_prayerList, x, listTop, w, listH, TRUE);
+    }
+
+    if (m_prayerList && dc) {
+        int col1 = measureTextWidth(dc, m_font, L"Ракааты");
+        int col2 = measureTextWidth(dc, m_font, L"Время");
+        for (const PrayerInfo &prayer : m_guide->prayers()) {
+            col1 = std::max(col1,
+                            measureTextWidth(dc, m_font, wide(prayer.rakaats)));
+            col2 = std::max(col2,
+                            measureTextWidth(dc, m_font, wide(prayer.duration)));
+        }
+        col1 = std::max(sx(60), col1 + sx(28));
+        col2 = std::max(sx(80), col2 + sx(28));
+        RECT rc{};
+        GetClientRect(m_prayerList, &rc);
+        const int listW = std::max(
+            sx(120), static_cast<int>(rc.right - rc.left)
+                         - GetSystemMetrics(SM_CXVSCROLL) - sx(4));
+        const int col0 = std::max(sx(90), listW - col1 - col2);
+        ListView_SetColumnWidth(m_prayerList, 0, col0);
+        ListView_SetColumnWidth(m_prayerList, 1, col1);
+        ListView_SetColumnWidth(m_prayerList, 2, col2);
+    }
 }
 
 void MainWindow::applyPlayerText(PlayerUi &ui, bool prayerPlayer) {
@@ -985,41 +936,64 @@ void MainWindow::applyPlayerText(PlayerUi &ui, bool prayerPlayer) {
     ShowScrollBar(ui.text, SB_VERT, fitted ? FALSE : TRUE);
     m_playerOverflow = !fitted;
     m_playerTextKeys[ui.text] = key;
-    updateStatusBar();
 }
 
 void MainWindow::layoutPlayer(const RECT &inner, PlayerUi &ui,
                               const std::vector<std::string> &images,
                               bool vertical, bool prayerPlayer, HDC dc,
-                              int fontH, int titleH) {
-    (void)dc;
-    const int pad = sx(12);
-    const int gap = sx(8);
-    const int btnH = std::max(sx(26), fontH + sx(10));
-    const int rowH = std::max(btnH, titleH + sx(6));
-    const int left = inner.left + pad;
-    const int right = inner.right - pad;
-    const int y = inner.top + pad;
-    const int counterW = sx(96);
-    const int titleW = std::max<int>(sx(60), right - left - counterW - gap);
-    MoveWindow(ui.title, left, y, titleW, rowH, TRUE);
-    MoveWindow(ui.counter, right - counterW, y, counterW, rowH, TRUE);
+                              int fontH, int headingH) {
+    const int left = inner.left;
+    const int right = inner.right;
+    const int y = inner.top;
+    const int btnH = std::max(sx(23), fontH + sx(6));
+    const int titleH = headingH + sx(2);
+    const int gap = sx(7);
+    const int gapSide = sx(11);
 
-    const int progressY = y + rowH + sx(8);
-    const int progressH = sx(16);
-    MoveWindow(ui.progress, left, progressY, right - left, progressH, TRUE);
+    if (ui.title) {
+        const int counterTextW = dc
+            ? measureTextWidth(dc, m_font, L"Шаг 210 из 210") + sx(8)
+            : sx(140);
+        const int titleW = std::max<int>(sx(60), right - left - counterTextW - gap);
+        MoveWindow(ui.title, left, y, titleW, titleH, TRUE);
+        if (ui.counter) {
+            MoveWindow(ui.counter, right - counterTextW, y, counterTextW,
+                       titleH, TRUE);
+        }
+    }
 
-    const int controlsY = inner.bottom - pad - btnH;
-    const int prevW = sx(112);
-    const int nextW = sx(142);
-    const int restartW = sx(112);
-    MoveWindow(ui.prev, left, controlsY, prevW, btnH, TRUE);
-    MoveWindow(ui.next, right - nextW, controlsY, nextW, btnH, TRUE);
-    MoveWindow(ui.restart, right - nextW - gap - restartW, controlsY, restartW,
-               btnH, TRUE);
+    const int progressY = y + titleH + gap;
+    const int progressH = sx(15);
+    if (ui.progress) {
+        MoveWindow(ui.progress, left, progressY, std::max(sx(100), right - left),
+                   progressH, TRUE);
+    }
 
-    const int contentTop = progressY + progressH + sx(10);
-    const int contentBottom = controlsY - sx(10);
+    const int controlsY = inner.bottom - btnH;
+    if (dc) {
+        const int leftW = std::max(
+            sx(75),
+            std::max(measureTextWidth(dc, m_font, L"Назад"),
+                     measureTextWidth(dc, m_font, L"Начать сначала"))
+                + sx(24));
+        const int nextW = std::max(
+            sx(75),
+            std::max({measureTextWidth(dc, m_font, L"Далее"),
+                      measureTextWidth(dc, m_font, L"Завершить"),
+                      measureTextWidth(dc, m_font, L"Готово")})
+                + sx(24));
+        if (ui.prev) MoveWindow(ui.prev, left, controlsY, leftW, btnH, TRUE);
+        if (ui.restart) {
+            MoveWindow(ui.restart, left + leftW + gap, controlsY, leftW, btnH,
+                       TRUE);
+        }
+        if (ui.next) {
+            MoveWindow(ui.next, right - nextW, controlsY, nextW, btnH, TRUE);
+        }
+    }
+
+    const int contentTop = progressY + progressH + gapSide;
+    const int contentBottom = controlsY - gapSide;
     const int contentH = std::max<int>(sx(80), contentBottom - contentTop);
     const int contentW = std::max<int>(sx(100), right - left);
 
@@ -1035,15 +1009,15 @@ void MainWindow::layoutPlayer(const RECT &inner, PlayerUi &ui,
     if (images.size() >= 2) {
         ShowWindow(ui.image2, SW_SHOW);
         if (vertical) {
-            const int half = (contentH - sx(8)) / 2;
+            const int half = (contentH - gap) / 2;
             MoveWindow(ui.image1, left, contentTop, paneW, half, TRUE);
-            MoveWindow(ui.image2, left, contentTop + half + sx(8), paneW,
-                       contentH - half - sx(8), TRUE);
+            MoveWindow(ui.image2, left, contentTop + half + gap, paneW,
+                       contentH - half - gap, TRUE);
         } else {
-            const int half = (paneW - sx(8)) / 2;
+            const int half = (paneW - gap) / 2;
             MoveWindow(ui.image1, left, contentTop, half, contentH, TRUE);
-            MoveWindow(ui.image2, left + half + sx(8), contentTop,
-                       paneW - half - sx(8), contentH, TRUE);
+            MoveWindow(ui.image2, left + half + gap, contentTop,
+                       paneW - half - gap, contentH, TRUE);
         }
         setImageBitmap(ui.image1, images[0]);
         setImageBitmap(ui.image2, images[1]);
@@ -1052,36 +1026,60 @@ void MainWindow::layoutPlayer(const RECT &inner, PlayerUi &ui,
         MoveWindow(ui.image1, left, contentTop, paneW, contentH, TRUE);
         setImageBitmap(ui.image1, images[0]);
     }
-    const int textX = left + paneW + sx(12);
+    const int textX = left + paneW + gapSide;
     MoveWindow(ui.text, textX, contentTop,
                std::max<int>(sx(120), right - textX), contentH, TRUE);
     applyPlayerText(ui, prayerPlayer);
 }
 
 void MainWindow::layoutPositions(const RECT &inner, HDC dc, int fontH,
-                                 int titleH) {
-    const int contentTop =
-        layoutHeading(inner, m_posTitle, m_posSubtitle, dc, fontH, titleH);
-    const int pad = sx(12);
-    const int gap = sx(12);
-    const int contentBottom = inner.bottom - pad;
+                                 int headingH) {
+    const int x = inner.left;
+    const int w = std::max<int>(sx(100), inner.right - inner.left);
+    int y = inner.top;
+    if (m_posTitle) {
+        MoveWindow(m_posTitle, x, y, w, headingH + sx(2), TRUE);
+    }
+    y += headingH + sx(2) + sx(4);
+    if (m_posSubtitle) {
+        MoveWindow(m_posSubtitle, x, y, w, fontH + sx(2), TRUE);
+    }
+    y += fontH + sx(2) + sx(11);
+    const int contentTop = y;
+    const int contentBottom = inner.bottom;
     const int contentH = std::max<int>(sx(100), contentBottom - contentTop);
-    const int innerW = inner.right - inner.left;
-    const int leftW = std::clamp(innerW * 38 / 100, sx(320), sx(420));
-    MoveWindow(m_posList, inner.left + pad, contentTop, leftW, contentH, TRUE);
-    ListView_SetIconSpacing(m_posList, sx(98), sx(116));
-
-    const int dx = inner.left + pad + leftW + gap;
-    const int dw = std::max<int>(sx(200), inner.right - pad - dx);
-    const int imgW = std::clamp(dw * 42 / 100, sx(180), sx(300));
-    MoveWindow(m_posImage, dx, contentTop, imgW, contentH, TRUE);
-    const int textX = dx + imgW + gap;
-    const int textW = std::max<int>(sx(120), dx + dw - textX);
-    const int nameH = titleH + sx(6);
-    MoveWindow(m_posName, textX, contentTop, textW, nameH, TRUE);
-    MoveWindow(m_posText, textX, contentTop + nameH + sx(6), textW,
-               std::max<int>(sx(80), contentH - nameH - sx(6)), TRUE);
-    if (!m_guide->positions().empty()) {
+    const int galleryW =
+        std::clamp(w * 32 / 100, sx(190), sx(320));
+    if (m_posList) {
+        MoveWindow(m_posList, x, contentTop, galleryW, contentH, TRUE);
+        ListView_SetIconSpacing(m_posList, sx(92), sx(116));
+    }
+    const int dx = x + galleryW + sx(11);
+    const int dw = std::max<int>(sx(160), inner.right - dx);
+    const int sceneW =
+        std::clamp(dw * 38 / 100, sx(170), sx(340));
+    if (m_posImage) {
+        MoveWindow(m_posImage, dx, contentTop, sceneW, contentH, TRUE);
+    }
+    const int textX = dx + sceneW + sx(11);
+    const int textW = std::max<int>(sx(120), inner.right - textX);
+    const int nameH = headingH + sx(2);
+    if (m_posName) {
+        MoveWindow(m_posName, textX, contentTop, textW, nameH, TRUE);
+    }
+    const int textY = contentTop + nameH + sx(7);
+    int textH = fontH + sx(2);
+    if (m_posText) {
+        if (dc) {
+            textH = measureWrappedHeight(dc, m_font, controlText(m_posText),
+                                         textW);
+        }
+        textH = std::clamp(textH, fontH + sx(2),
+                           std::max(fontH + sx(2),
+                                    contentBottom - textY));
+        MoveWindow(m_posText, textX, textY, textW, textH, TRUE);
+    }
+    if (!m_guide->positions().empty() && m_posImage) {
         const int idx = std::clamp(
             m_positionSelected, 0,
             static_cast<int>(m_guide->positions().size()) - 1);
@@ -1091,118 +1089,104 @@ void MainWindow::layoutPositions(const RECT &inner, HDC dc, int fontH,
 }
 
 void MainWindow::layoutAboutIndex(const RECT &inner, HDC dc, int fontH,
-                                  int titleH) {
-    (void)dc;
-    const int contentTop =
-        layoutHeading(inner, m_aboutTitleBar, m_aboutSubtitle, dc, fontH, titleH);
-    const int pad = sx(12);
-    const int contentBottom = inner.bottom - pad;
-    const int contentH = std::max<int>(sx(100), contentBottom - contentTop);
-    const int x = inner.left + pad;
-    const int w = std::max<int>(sx(100), (inner.right - inner.left) - pad * 2);
-    const int btnH = std::max(sx(26), fontH + sx(10));
-    const int btnW = std::max(
-        sx(150), measureTextWidth(dc, m_font, L"Открыть статью") + sx(34));
-    MoveWindow(m_aboutOpen, x + w - btnW, contentBottom - btnH, btnW, btnH, TRUE);
-    MoveWindow(m_aboutList, x, contentTop, w,
-               std::max<int>(sx(80), contentH - btnH - sx(10)), TRUE);
-    const int col0 = std::max(sx(180), w * 36 / 100);
-    ListView_SetColumnWidth(m_aboutList, 0, col0);
-    ListView_SetColumnWidth(m_aboutList, 1,
-                            std::max(sx(120), w - col0 - sx(8)));
+                                  int headingH) {
+    const int x = inner.left;
+    const int w = std::max<int>(sx(100), inner.right - inner.left);
+    int y = inner.top;
+    if (m_aboutTitleBar) {
+        MoveWindow(m_aboutTitleBar, x, y, w, headingH + sx(2), TRUE);
+    }
+    y += headingH + sx(2) + sx(4);
+    if (m_aboutSubtitle) {
+        MoveWindow(m_aboutSubtitle, x, y, w, fontH + sx(2), TRUE);
+    }
+    y += fontH + sx(2) + sx(11);
+    const int listTop = y;
+    const int btnH = std::max(sx(23), fontH + sx(6));
+    const int btnTextW = dc
+        ? measureTextWidth(dc, m_font, L"Открыть статью") : sx(90);
+    const int btnW = std::max(sx(75), btnTextW + sx(24));
+    const int buttonY = inner.bottom - btnH;
+    if (m_aboutOpen) {
+        MoveWindow(m_aboutOpen, x + w - btnW, buttonY, btnW, btnH, TRUE);
+        const int selected =
+            ListView_GetNextItem(m_aboutList, -1, LVNI_SELECTED);
+        EnableWindow(m_aboutOpen, selected >= 0 ? TRUE : FALSE);
+    }
+    const int listH = std::max(sx(80), buttonY - sx(11) - listTop);
+    if (m_aboutList) {
+        MoveWindow(m_aboutList, x, listTop, w, listH, TRUE);
+        RECT rc{};
+        GetClientRect(m_aboutList, &rc);
+        const int listW = std::max(
+            sx(120), static_cast<int>(rc.right - rc.left)
+                         - GetSystemMetrics(SM_CXVSCROLL) - sx(4));
+        const int col0 = std::max(sx(140), w * 45 / 100);
+        ListView_SetColumnWidth(m_aboutList, 0, col0);
+        ListView_SetColumnWidth(m_aboutList, 1,
+                                std::max(sx(100), listW - col0));
+    }
 }
 
 void MainWindow::layout() {
-    if (!m_hwnd || !m_status || !m_tree) return;
+    if (!m_hwnd || !m_tree) return;
     RECT client{};
     GetClientRect(m_hwnd, &client);
     const int width = client.right - client.left;
     const int height = client.bottom - client.top;
     if (width <= 0 || height <= 0) return;
 
-    RECT statusRect{};
-    GetWindowRect(m_status, &statusRect);
-    int statusHeight = statusRect.bottom - statusRect.top;
-    if (statusHeight <= 0) statusHeight = sx(24);
-    MoveWindow(m_status, 0, height - statusHeight, width, statusHeight, TRUE);
-    {
-        int parts[2] = {std::max(sx(60), width - sx(190)), -1};
-        SendMessageW(m_status, SB_SETPARTS, 2, reinterpret_cast<LPARAM>(parts));
-    }
-
     HDC dc = GetDC(m_hwnd);
     const int fontH = measureFontHeight(dc, m_font);
-    const int titleH = measureFontHeight(dc, m_titleFont);
-    const int toolbarH = std::max(sx(34), fontH + sx(18));
-    const int barBtnH = std::max(sx(26), fontH + sx(10));
-    const int barY = (toolbarH - barBtnH) / 2;
-    int barX = sx(8);
-    auto layoutBarButton = [&](HWND button, const wchar_t *text, int extraGap) {
-        if (!button) return;
-        barX += extraGap;
-        const int btnW = std::max(
-            sx(84), measureTextWidth(dc, m_font, text) + sx(30));
-        MoveWindow(button, barX, barY, btnW, barBtnH, TRUE);
-        barX += btnW + sx(6);
-    };
-    layoutBarButton(m_barPrev, L"‹ Назад", 0);
-    layoutBarButton(m_barNext, L"Далее ›", 0);
-    layoutBarButton(m_barRestart, L"Сначала", 0);
-    layoutBarButton(m_barOverview, L"К списку намазов", sx(12));
+    const int headingH = measureFontHeight(dc, m_boldFont);
 
-    const int pad = sx(8);
-    const int contentTop = toolbarH + sx(4);
-    const int contentBottom = height - statusHeight;
-    const int treeW = std::clamp(width * 24 / 100, sx(230), sx(310));
+    const int pad = sx(11);
+    const int gapSide = sx(11);
+    const int treeW = std::clamp(width * 25 / 100, sx(190), sx(310));
     const int treeX = pad;
-    const int treeY = contentTop;
-    const int treeH = std::max(sx(100), contentBottom - contentTop - sx(4));
+    const int treeY = pad;
+    const int treeH = std::max(sx(100), height - pad * 2);
     MoveWindow(m_tree, treeX, treeY, treeW, treeH, TRUE);
 
-    const int innerX = treeX + treeW + pad;
-    const int innerW = std::max(sx(200), width - innerX - pad);
+    const int innerX = treeX + treeW + gapSide;
+    const int innerW = std::max(sx(200), width - pad - innerX);
     const RECT inner{innerX, treeY, innerX + innerW, treeY + treeH};
-    if (m_pagePanel) {
-        MoveWindow(m_pagePanel, inner.left, inner.top, inner.right - inner.left,
-                   inner.bottom - inner.top, TRUE);
-    }
 
     switch (m_page) {
     case PageKind::Overview:
-        layoutOverview(inner, dc, fontH, titleH);
+        layoutOverview(inner, dc, fontH, headingH);
         break;
     case PageKind::Prayer:
         layoutPlayer(inner, m_player, prayerImages(), prayerImagesVertical(),
-                     true, dc, fontH, titleH);
+                     true, dc, fontH, headingH);
         break;
     case PageKind::Wudu:
         layoutPlayer(inner, m_wudu, wuduImages(), wuduImagesVertical(), false,
-                     dc, fontH, titleH);
+                     dc, fontH, headingH);
         break;
     case PageKind::Positions:
-        layoutPositions(inner, dc, fontH, titleH);
+        layoutPositions(inner, dc, fontH, headingH);
         break;
     case PageKind::AboutIndex:
-        layoutAboutIndex(inner, dc, fontH, titleH);
+        layoutAboutIndex(inner, dc, fontH, headingH);
         break;
     case PageKind::Article:
         layoutSimplePage(inner, m_articleTitle, m_articleSubtitle, m_articleText,
-                         dc, fontH, titleH);
+                         dc, fontH, headingH);
         break;
     case PageKind::Formulas:
         layoutSimplePage(inner, m_formTitle, m_formSubtitle, m_formText, dc,
-                         fontH, titleH);
+                         fontH, headingH);
         break;
     case PageKind::Surahs:
         layoutSimplePage(inner, m_suraTitle, m_suraSubtitle, m_suraText, dc,
-                         fontH, titleH);
+                         fontH, headingH);
         break;
     }
     if (dc) ReleaseDC(m_hwnd, dc);
 
-    m_minTrackWidth = sx(860);
-    m_minTrackHeight = sx(560);
-    updateStatusBar();
+    m_minTrackWidth = sx(780);
+    m_minTrackHeight = sx(520);
 }
 
 void MainWindow::populatePrayerList() {
@@ -1296,6 +1280,11 @@ void MainWindow::updatePrayerDetail() {
         m_prayerDetail,
         buildPrayerDetailDocument(prayers[static_cast<size_t>(m_prayerSelected)]),
         m_systemFace);
+    if (m_prayerStart && m_prayerList) {
+        const int selected =
+            ListView_GetNextItem(m_prayerList, -1, LVNI_SELECTED);
+        EnableWindow(m_prayerStart, selected >= 0 ? TRUE : FALSE);
+    }
 }
 
 void MainWindow::updatePositionsDetail() {
@@ -1306,10 +1295,7 @@ void MainWindow::updatePositionsDetail() {
     const PositionInfo &position =
         positions[static_cast<size_t>(m_positionSelected)];
     setControlText(m_posName, wide(position.name));
-    if (m_posText) {
-        applyTextDocument(m_posText, buildPositionDocument(position),
-                          m_systemFace);
-    }
+    setControlText(m_posText, wide(position.description));
     setImageBitmap(m_posImage, position.imageKey);
 }
 
@@ -1419,9 +1405,9 @@ void MainWindow::updatePrayerStepView() {
     }
     m_prayerStep = std::clamp(m_prayerStep, 0, total - 1);
     const std::wstring counter =
-        std::to_wstring(m_prayerFinished ? total : m_prayerStep + 1) + L" / "
-        + std::to_wstring(total);
-    setControlText(m_player.counter, counter.c_str());
+        L"Шаг " + std::to_wstring(m_prayerFinished ? total : m_prayerStep + 1)
+        + L" из " + std::to_wstring(total);
+    setControlText(m_player.counter, counter);
     if (m_player.progress) {
         SendMessageW(m_player.progress, PBM_SETRANGE32, 0, total);
         SendMessageW(m_player.progress, PBM_SETPOS,
@@ -1438,7 +1424,7 @@ void MainWindow::updatePrayerStepView() {
         setControlText(m_player.next, L"Готово");
     } else {
         setControlText(m_player.next,
-                       m_prayerStep == total - 1 ? L"Завершить" : L"Далее ›");
+                       m_prayerStep == total - 1 ? L"Завершить" : L"Далее");
     }
 }
 
@@ -1446,14 +1432,12 @@ void MainWindow::updateWuduView() {
     const auto &steps = m_guide->taharatSteps();
     const int total = static_cast<int>(steps.size());
     if (total <= 0) return;
-    setControlText(
-        m_wudu.title,
-        wide(m_guide->text("taharat.wudu_title", "Омовение (Вуду)")));
+    setControlText(m_wudu.title, L"Омовение (вуду)");
     m_wuduStep = std::clamp(m_wuduStep, 0, total - 1);
     const std::wstring counter =
-        std::to_wstring(m_wuduFinished ? total : m_wuduStep + 1) + L" / "
-        + std::to_wstring(total);
-    setControlText(m_wudu.counter, counter.c_str());
+        L"Шаг " + std::to_wstring(m_wuduFinished ? total : m_wuduStep + 1)
+        + L" из " + std::to_wstring(total);
+    setControlText(m_wudu.counter, counter);
     if (m_wudu.progress) {
         SendMessageW(m_wudu.progress, PBM_SETRANGE32, 0, total);
         SendMessageW(m_wudu.progress, PBM_SETPOS,
@@ -1469,7 +1453,7 @@ void MainWindow::updateWuduView() {
         setControlText(m_wudu.next, L"Готово");
     } else {
         setControlText(m_wudu.next,
-                       m_wuduStep == total - 1 ? L"Завершить" : L"Далее ›");
+                       m_wuduStep == total - 1 ? L"Завершить" : L"Далее");
     }
 }
 
@@ -1576,37 +1560,6 @@ void MainWindow::updatePageVisibility() {
     show(m_suraText, surahs);
 }
 
-void MainWindow::updateToolbar() {
-    bool prev = false;
-    bool next = false;
-    bool restart = false;
-    if (m_page == PageKind::Prayer) {
-        const auto &prayers = m_guide->prayers();
-        if (!prayers.empty()) {
-            const int idx = std::clamp(
-                m_prayerSelected, 0, static_cast<int>(prayers.size()) - 1);
-            const int total = static_cast<int>(
-                prayers[static_cast<size_t>(idx)].steps.size());
-            if (total > 0) {
-                prev = m_prayerFinished || m_prayerStep > 0;
-                restart = m_prayerFinished || m_prayerStep > 0;
-                next = true;
-            }
-        }
-    } else if (m_page == PageKind::Wudu) {
-        const int total = static_cast<int>(m_guide->taharatSteps().size());
-        if (total > 0) {
-            prev = m_wuduFinished || m_wuduStep > 0;
-            restart = m_wuduFinished || m_wuduStep > 0;
-            next = true;
-        }
-    }
-    if (m_barPrev) EnableWindow(m_barPrev, prev ? TRUE : FALSE);
-    if (m_barNext) EnableWindow(m_barNext, next ? TRUE : FALSE);
-    if (m_barRestart) EnableWindow(m_barRestart, restart ? TRUE : FALSE);
-    if (m_barOverview) EnableWindow(m_barOverview, TRUE);
-}
-
 void MainWindow::focusPageDefault() {
     HWND focus = GetFocus();
     if (focus && focus != m_hwnd && IsChild(m_hwnd, focus)
@@ -1633,31 +1586,50 @@ void MainWindow::refreshActivePage() {
     m_playerOverflow = false;
     updatePageVisibility();
     layout();
-    updateToolbar();
     updateMenuChecks();
     refreshWindowTitle();
-    updateStatusBar();
     focusPageDefault();
 }
 
 void MainWindow::refreshWindowTitle() {
-    std::wstring title = kWindowTitle;
-    if (m_page == PageKind::Prayer && !m_guide->prayers().empty()) {
-        const int idx = std::clamp(
-            m_prayerSelected, 0,
-            static_cast<int>(m_guide->prayers().size()) - 1);
-        title = L"Salaat Guide — "
-            + wide(m_guide->prayers()[static_cast<size_t>(idx)].name);
-    } else if (m_page == PageKind::Wudu) {
-        title = L"Salaat Guide — Омовение (вуду)";
-    } else if (m_page == PageKind::Positions) {
-        title = L"Salaat Guide — Позы намаза";
-    } else if (m_page == PageKind::Article && !m_guide->articles().empty()) {
-        const int idx = std::clamp(
-            m_articleSelected, 0,
-            static_cast<int>(m_guide->articles().size()) - 1);
-        title = L"Salaat Guide — "
-            + wide(m_guide->articles()[static_cast<size_t>(idx)].title);
+    std::wstring title = L"Salaat Guide";
+    switch (m_page) {
+    case PageKind::Overview:
+        title = L"Salaat Guide";
+        break;
+    case PageKind::Prayer:
+        if (!m_guide->prayers().empty()) {
+            const int idx = std::clamp(
+                m_prayerSelected, 0,
+                static_cast<int>(m_guide->prayers().size()) - 1);
+            title = wide(m_guide->prayers()[static_cast<size_t>(idx)].name)
+                + L" — Salaat Guide";
+        }
+        break;
+    case PageKind::Wudu:
+        title = L"Омовение (вуду) — Salaat Guide";
+        break;
+    case PageKind::Positions:
+        title = L"Позы намаза — Salaat Guide";
+        break;
+    case PageKind::AboutIndex:
+        title = L"О намазе — Salaat Guide";
+        break;
+    case PageKind::Article:
+        if (!m_guide->articles().empty()) {
+            const int idx = std::clamp(
+                m_articleSelected, 0,
+                static_cast<int>(m_guide->articles().size()) - 1);
+            title = wide(m_guide->articles()[static_cast<size_t>(idx)].title)
+                + L" — Salaat Guide";
+        }
+        break;
+    case PageKind::Formulas:
+        title = L"Формулы — Salaat Guide";
+        break;
+    case PageKind::Surahs:
+        title = L"Короткие суры — Salaat Guide";
+        break;
     }
     SetWindowTextW(m_hwnd, title.c_str());
 }
@@ -1707,96 +1679,6 @@ void MainWindow::updateMenuChecks() {
     EnableMenuItem(m_menu, IDM_RESTART,
                    MF_BYCOMMAND | (restart ? MF_ENABLED : MF_GRAYED));
     DrawMenuBar(m_hwnd);
-}
-
-void MainWindow::updateStatusBar() {
-    if (!m_status) return;
-    std::wstring text;
-    switch (m_page) {
-    case PageKind::Overview:
-        text = L"Намаз · выберите намаз и нажмите «Открыть урок»";
-        break;
-    case PageKind::Prayer: {
-        const auto &prayers = m_guide->prayers();
-        if (!prayers.empty()) {
-            const int idx = std::clamp(
-                m_prayerSelected, 0, static_cast<int>(prayers.size()) - 1);
-            const PrayerInfo &prayer = prayers[static_cast<size_t>(idx)];
-            const int total = static_cast<int>(prayer.steps.size());
-            text = wide(prayer.name);
-            if (m_prayerFinished) {
-                text += L" · Намаз завершён";
-            } else if (total > 0 && m_prayerStep >= 0
-                       && m_prayerStep < total) {
-                const GuideStep &step =
-                    prayer.steps[static_cast<size_t>(m_prayerStep)];
-                text += L" · шаг " + std::to_wstring(m_prayerStep + 1)
-                    + L" из " + std::to_wstring(total) + L" · ";
-                if (!step.label.empty()) text += wide(step.label) + L": ";
-                text += wide(step.title);
-                text += L"  ·  стрелки — шаги";
-            }
-        }
-        break;
-    }
-    case PageKind::Wudu: {
-        const auto &steps = m_guide->taharatSteps();
-        const int total = static_cast<int>(steps.size());
-        text = L"Омовение";
-        if (m_wuduFinished) {
-            text += L" · завершено";
-        } else if (total > 0 && m_wuduStep >= 0 && m_wuduStep < total) {
-            const GuideStep &step = steps[static_cast<size_t>(m_wuduStep)];
-            text += L" · шаг " + std::to_wstring(m_wuduStep + 1) + L" из "
-                + std::to_wstring(total) + L" · " + wide(step.title)
-                + L"  ·  стрелки — шаги";
-        }
-        break;
-    }
-    case PageKind::Positions: {
-        text = L"Позы намаза · "
-            + std::to_wstring(m_guide->positions().size()) + L" позиций";
-        const auto &positions = m_guide->positions();
-        if (!positions.empty()) {
-            const int idx = std::clamp(
-                m_positionSelected, 0,
-                static_cast<int>(positions.size()) - 1);
-            text += L" · выбрано: "
-                + wide(positions[static_cast<size_t>(idx)].name);
-        }
-        break;
-    }
-    case PageKind::AboutIndex:
-        text = L"О намазе · "
-            + std::to_wstring(m_guide->articles().size()) + L" тем";
-        break;
-    case PageKind::Article:
-        if (!m_guide->articles().empty()) {
-            const int idx = std::clamp(
-                m_articleSelected, 0,
-                static_cast<int>(m_guide->articles().size()) - 1);
-            text = L"О намазе · "
-                + wide(m_guide->articles()[static_cast<size_t>(idx)].title);
-        }
-        break;
-    case PageKind::Formulas:
-        text = L"Произносимые формулы · "
-            + std::to_wstring(m_guide->formulas().size()) + L" текстов";
-        break;
-    case PageKind::Surahs:
-        text = L"Короткие суры · "
-            + std::to_wstring(m_guide->surahs().size()) + L" суры";
-        break;
-    }
-    if (m_playerOverflow
-        && (m_page == PageKind::Prayer || m_page == PageKind::Wudu)) {
-        text += L" · текст не поместился полностью — включена прокрутка";
-    }
-    SendMessageW(m_status, SB_SETTEXTW, 0,
-                 reinterpret_cast<LPARAM>(text.c_str()));
-    const std::wstring version = std::wstring(L"Salaat Guide ") + kAppVersion;
-    SendMessageW(m_status, SB_SETTEXTW, 1,
-                 reinterpret_cast<LPARAM>(version.c_str()));
 }
 
 void MainWindow::activateOverview() {
@@ -2103,7 +1985,7 @@ void MainWindow::saveWindowState() {
     const int width = rect.right - rect.left;
     const int height = rect.bottom - rect.top;
     const int dpi = m_dpi > 0 ? m_dpi : 96;
-    if (MulDiv(width, 96, dpi) >= 860 && MulDiv(height, 96, dpi) >= 560) {
+    if (MulDiv(width, 96, dpi) >= 780 && MulDiv(height, 96, dpi) >= 520) {
         m_settings->windowSaved = true;
         m_settings->windowX = MulDiv(rect.left, 96, dpi);
         m_settings->windowY = MulDiv(rect.top, 96, dpi);
@@ -2169,8 +2051,10 @@ bool MainWindow::preTranslate(MSG &message) {
         }
         if (message.wParam == VK_RETURN) {
             HWND focus = GetFocus();
-            if ((inPrayer && focus == m_player.text)
-                || (inWudu && focus == m_wudu.text)) {
+            if ((inPrayer
+                 && (focus == m_player.text || focus == m_player.next))
+                || (inWudu
+                    && (focus == m_wudu.text || focus == m_wudu.next))) {
                 if (inPrayer) prayerStepNext();
                 else wuduStepNext();
                 return true;
@@ -2200,7 +2084,6 @@ LRESULT MainWindow::handleNotify(LPARAM lParam) {
                 if (index >= 0 && index != m_prayerSelected) {
                     m_prayerSelected = index;
                     updatePrayerDetail();
-                    updateStatusBar();
                 }
             }
             return 0;
@@ -2231,7 +2114,7 @@ LRESULT MainWindow::handleNotify(LPARAM lParam) {
                 if (index >= 0) {
                     m_positionSelected = index;
                     updatePositionsDetail();
-                    updateStatusBar();
+                    layout();
                 }
             }
             return 0;
@@ -2242,11 +2125,17 @@ LRESULT MainWindow::handleNotify(LPARAM lParam) {
         if (header->code == LVN_ITEMCHANGED) {
             if (m_suppressListEvents) return 0;
             auto *changed = reinterpret_cast<NMLISTVIEW *>(lParam);
-            if ((changed->uChanged & LVIF_STATE)
-                && (changed->uNewState & LVIS_SELECTED)
-                && !(changed->uOldState & LVIS_SELECTED)) {
-                const int index = listItemIndex(m_aboutList, changed->iItem);
-                if (index >= 0) m_aboutSelected = index;
+            if (changed->uChanged & LVIF_STATE) {
+                if ((changed->uNewState & LVIS_SELECTED)
+                    && !(changed->uOldState & LVIS_SELECTED)) {
+                    const int index = listItemIndex(m_aboutList, changed->iItem);
+                    if (index >= 0) m_aboutSelected = index;
+                }
+                if (m_aboutOpen) {
+                    const int selected =
+                        ListView_GetNextItem(m_aboutList, -1, LVNI_SELECTED);
+                    EnableWindow(m_aboutOpen, selected >= 0 ? TRUE : FALSE);
+                }
             }
             return 0;
         }
@@ -2279,9 +2168,12 @@ LRESULT MainWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
     case WM_CTLCOLORSTATIC:
     case WM_CTLCOLORBTN: {
         HDC dc = reinterpret_cast<HDC>(wParam);
-        SetBkColor(dc, GetSysColor(COLOR_WINDOW));
-        SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
-        return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));
+        HWND control = reinterpret_cast<HWND>(lParam);
+        SetBkColor(dc, GetSysColor(COLOR_BTNFACE));
+        SetTextColor(dc, GetSysColor(
+            control && !IsWindowEnabled(control)
+                ? COLOR_GRAYTEXT : COLOR_WINDOWTEXT));
+        return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_BTNFACE));
     }
     case WM_SIZE:
         onSize(LOWORD(lParam), HIWORD(lParam));

@@ -29,11 +29,19 @@ void applyDialogIcon(HWND dlg) {
     }
 }
 
+struct AboutContext {
+    HFONT boldFont = nullptr;
+};
+
 INT_PTR CALLBACK aboutProc(HWND dlg, UINT message, WPARAM wParam,
                            LPARAM lParam) {
-    (void)lParam;
+    AboutContext *ctx = reinterpret_cast<AboutContext *>(
+        GetWindowLongPtrW(dlg, GWLP_USERDATA));
     switch (message) {
     case WM_INITDIALOG: {
+        ctx = reinterpret_cast<AboutContext *>(lParam);
+        SetWindowLongPtrW(dlg, GWLP_USERDATA,
+                          reinterpret_cast<LONG_PTR>(ctx));
         applyDialogIcon(dlg);
         if (HWND icon = GetDlgItem(dlg, IDC_ABOUT_ICON)) {
             HINSTANCE instance = reinterpret_cast<HINSTANCE>(
@@ -56,8 +64,20 @@ INT_PTR CALLBACK aboutProc(HWND dlg, UINT message, WPARAM wParam,
             L"Все данные встроены в программу; интернет не используется.\r\n\r\n"
             L"Автор: Ikhlasulov. Лицензия: GPL-3.0-or-later.";
         SetDlgItemTextW(dlg, IDC_ABOUT_DIALOG_TEXT, text.c_str());
-        if (HWND title = GetDlgItem(dlg, IDC_ABOUT_BOX_TITLE)) {
-            SetWindowTextW(title, L"Salaat Guide — пошаговое обучение намазу");
+        HFONT baseFont = reinterpret_cast<HFONT>(SendMessageW(
+            GetDlgItem(dlg, IDOK), WM_GETFONT, 0, 0));
+        if (baseFont) {
+            LOGFONTW log{};
+            if (GetObjectW(baseFont, sizeof(log), &log)) {
+                log.lfWeight = FW_BOLD;
+                ctx->boldFont = CreateFontIndirectW(&log);
+                if (ctx->boldFont) {
+                    SendMessageW(GetDlgItem(dlg, IDC_ABOUT_BOX_TITLE),
+                                 WM_SETFONT,
+                                 reinterpret_cast<WPARAM>(ctx->boldFont),
+                                 TRUE);
+                }
+            }
         }
         if (HWND ok = GetDlgItem(dlg, IDOK)) SetFocus(ok);
         return FALSE;
@@ -69,6 +89,12 @@ INT_PTR CALLBACK aboutProc(HWND dlg, UINT message, WPARAM wParam,
             return TRUE;
         }
         break;
+    case WM_DESTROY:
+        if (ctx && ctx->boldFont) {
+            DeleteObject(ctx->boldFont);
+            ctx->boldFont = nullptr;
+        }
+        return FALSE;
     case WM_CLOSE:
         EndDialog(dlg, IDCANCEL);
         return TRUE;
@@ -81,6 +107,7 @@ INT_PTR CALLBACK aboutProc(HWND dlg, UINT message, WPARAM wParam,
 }  // namespace
 
 void showAboutDialog(HINSTANCE instance, HWND owner) {
+    AboutContext ctx;
     DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_ABOUT), owner, aboutProc,
-                    0);
+                    reinterpret_cast<LPARAM>(&ctx));
 }
