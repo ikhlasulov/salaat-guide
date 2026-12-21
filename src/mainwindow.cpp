@@ -23,7 +23,7 @@
 namespace {
 
 const wchar_t *const kWindowTitle = L"Salaat Guide — Намаз";
-const wchar_t *const kAppVersion = L"1.0.0";
+const wchar_t *const kAppVersion = L"1.0.1";
 
 std::wstring controlText(HWND control) {
     if (!control) return {};

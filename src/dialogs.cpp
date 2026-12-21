@@ -46,7 +46,7 @@ INT_PTR CALLBACK aboutProc(HWND dlg, UINT message, WPARAM wParam,
             }
         }
         const wchar_t *text =
-            L"Версия 1.0.0\r\n\r\n"
+            L"Версия 1.0.1\r\n\r\n"
             L"Пошаговое руководство по намазу для Windows XP и новее.\r\n\r\n"
             L"В программе: шесть намазов по шагам с иллюстрациями, "
             L"малое омовение (вуду), позы намаза, статьи о намазе, "

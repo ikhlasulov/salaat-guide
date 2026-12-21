@@ -90,7 +90,7 @@ colours and fonts.
 
 ### Installer
 
-Download `SalaatGuide-1.0.0-setup.exe` from
+Download `SalaatGuide-1.0.1-setup.exe` from
 [Releases](https://github.com/ikhlasulov/salaat-guide/releases) and run it.
 The standard wizard installs the application for all users:
 
@@ -103,12 +103,12 @@ and the standard uninstaller (`unins000.exe` / `unins000.dat`).
 
 ### Portable archive
 
-Download `SalaatGuide-1.0.0-win32.zip` from
+Download `SalaatGuide-1.0.1-win32.zip` from
 [Releases](https://github.com/ikhlasulov/salaat-guide/releases), extract it to
 any folder and run `SalaatGuide.exe`:
 
 ```text
-SalaatGuide-1.0.0-win32\
+SalaatGuide-1.0.1-win32\
   SalaatGuide.exe
   LICENSE
   THIRD_PARTY.md
@@ -161,7 +161,7 @@ from `installer/SalaatGuide.iss`:
 ISCC.exe installer\SalaatGuide.iss
 ```
 
-It produces `dist/SalaatGuide-1.0.0-setup.exe`.
+It produces `dist/SalaatGuide-1.0.1-setup.exe`.
 
 ## Testing
 
