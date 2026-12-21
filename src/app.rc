@@ -1,0 +1,67 @@
+#pragma code_page(65001)
+#include <windows.h>
+#include <commctrl.h>
+#include "resource.h"
+
+1 24 "app.manifest"
+
+IDI_APP ICON "assets/app.ico"
+
+// Generated zlib-compressed guide data and illustration resources.
+#include "data.rc"
+
+IDR_MAINMENU MENU
+BEGIN
+    POPUP "&Намаз"
+    BEGIN
+        MENUITEM "&Фаджр", IDM_PRAYER_FAJR
+        MENUITEM "&Зухр", IDM_PRAYER_DHUHR
+        MENUITEM "&Аср", IDM_PRAYER_ASR
+        MENUITEM "&Магриб", IDM_PRAYER_MAGHRIB
+        MENUITEM "&Иша", IDM_PRAYER_ISHA
+        MENUITEM "&Витр", IDM_PRAYER_VITIR
+        MENUITEM SEPARATOR
+        MENUITEM "&К списку намазов", IDM_BACK_TO_LIST
+        MENUITEM SEPARATOR
+        MENUITEM "В&ыход", IDM_EXIT
+    END
+    POPUP "&Разделы"
+    BEGIN
+        MENUITEM "&Намаз\tCtrl+1", IDM_TAB_NAMAZ
+        MENUITEM "&Омовение (тахарат)\tCtrl+2", IDM_TAB_WUDU
+        MENUITEM "&Позы намаза\tCtrl+3", IDM_TAB_POSITIONS
+        MENUITEM "&О намазе\tCtrl+4", IDM_TAB_ABOUT
+        MENUITEM SEPARATOR
+        MENUITEM "&Формулы\tCtrl+5", IDM_TAB_FORMULAS
+        MENUITEM "&Короткие суры\tCtrl+6", IDM_TAB_SURAHS
+    END
+    POPUP "&Вид"
+    BEGIN
+        MENUITEM "&Открывать последнее место", IDM_TOGGLE_OPEN_LAST
+    END
+    POPUP "С&правка"
+    BEGIN
+        MENUITEM "&О программе\tF1", IDM_ABOUT
+    END
+END
+
+IDR_ACCEL ACCELERATORS
+BEGIN
+    "1", IDM_TAB_NAMAZ, VIRTKEY, CONTROL
+    "2", IDM_TAB_WUDU, VIRTKEY, CONTROL
+    "3", IDM_TAB_POSITIONS, VIRTKEY, CONTROL
+    "4", IDM_TAB_ABOUT, VIRTKEY, CONTROL
+    "5", IDM_TAB_FORMULAS, VIRTKEY, CONTROL
+    "6", IDM_TAB_SURAHS, VIRTKEY, CONTROL
+END
+
+IDD_ABOUT DIALOGEX 0, 0, 336, 230
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "О программе"
+FONT 9, "Segoe UI"
+BEGIN
+    CONTROL "", IDC_ABOUT_ICON, "Static", SS_ICON, 14, 12, 32, 32
+    LTEXT "Salaat Guide", IDC_ABOUT_BOX_TITLE, 54, 14, 268, 12
+    LTEXT "", IDC_ABOUT_DIALOG_TEXT, 14, 52, 308, 140, SS_LEFT
+    DEFPUSHBUTTON "ОК", IDOK, 270, 202, 52, 14
+END

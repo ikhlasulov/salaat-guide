@@ -1,0 +1,46 @@
+# Инструкция для ИИ-агентов
+
+Тулчейн и скрипты сборки лежат в соседнем каталоге **`../dev-garage`**
+(полный путь: `/var/home/ikhlasulov/Userland/Текст/Проекты/Программирование/dev-garage`).
+Не ищите компилятор и Wine в `/tmp/opencode`.
+
+- MinGW-w64, make, Xvfb, xdotool, ffmpeg, zip — в toolbox-контейнере `salaat-dev`;
+  скрипты гаража сами перезапускаются в нём.
+- Portable Wine — `../dev-garage/wine/bin/wine`.
+- Inno Setup 5.5.9 (`ISCC.exe`) — в общем префиксе
+  `../dev-garage/wineprefix/drive_c/Inno/ISCC.exe`.
+- Инструкция: `../dev-garage/README.md`.
+
+Основные команды:
+
+```bash
+../dev-garage/scripts/build.sh .
+../dev-garage/scripts/test.sh .
+../dev-garage/scripts/smoke.sh .
+../dev-garage/scripts/installer.sh .
+../dev-garage/scripts/zip.sh .
+../dev-garage/scripts/make-release.sh .
+../dev-garage/scripts/gui.sh .
+```
+
+Проект: **salaat-guide** — нативное Win32-приложение «Salaat Guide»
+(пошаговое обучение намазу) для Windows XP SP3 и новее. Содержимое перенесено
+из раздела «Намаз» проекта Islamic Library (`../islamic-library`) и данных
+Maktaba (`../maktaba`).
+
+- Данные уже лежат в `data/` (JSON и PNG); при необходимости их можно
+  переимпортировать: `python3 tools/import_data.py` (нужен Pillow только для
+  `tools/make_icon.py`; `pack_data.py` использует чистый Python).
+- `tools/pack_data.py` собирает `build/gen/*` (zlib-ресурсы и `data.rc`).
+- Ядро: `src/guide.*` (данные, разрешение шагов), `src/render.*` (документы
+  RichEdit), `src/images.*` (масштабирование и альфа-композиция иллюстраций),
+  `src/settings.*`, `src/json.*`, `src/util.*`.
+- UI: `src/mainwindow.*`, `src/dialogs.*`, `src/app.rc`, `src/resource.h`.
+- Тесты: `tests/test_guide.cpp` → `build/test_guide.exe`; ожидается
+  `5276 passed, 0 failed`.
+- Smoke-тест `test-wine.sh` пишет скриншоты в `tests/out/` (вне git).
+- Правила интерфейса — в `IMPORTANT.md`: только стандартные контролы Win32,
+  системные цвета/шрифты, без кастомной отрисовки; иллюстрации — контентные
+  картинки в стандартных `STATIC`/`ImageList`.
+- Иконка приложения: `src/assets/app-icon.png` → `src/assets/app.ico`
+  (`python3 tools/make_icon.py`, нужен Pillow на хосте).

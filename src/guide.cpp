@@ -1,0 +1,524 @@
+#include "guide.h"
+
+#include "data_ids.h"
+#include "util.h"
+
+#include "miniz.h"
+
+#include <cstdio>
+#include <cstring>
+
+namespace {
+
+const char *const kPrayerKeys[] = {"fajr", "dhuhr", "asr",
+                                   "maghrib", "isha", "vitir"};
+
+bool parseArticleBlocks(const Json &items, std::vector<ArticleBlock> &out) {
+    if (!items.isArray()) return false;
+    for (const Json &item : items.array()) {
+        if (!item.isObject()) continue;
+        ArticleBlock block;
+        block.type = item.get("type").asString();
+        block.text = item.get("text").asString();
+        block.title = item.get("title").asString();
+        block.subtitle = item.get("subtitle").asString();
+        for (const Json &entry : item.get("items").array()) {
+            if (entry.isString()) block.items.push_back(entry.asString());
+        }
+        if (item.get("blocks").isArray()) {
+            parseArticleBlocks(item.get("blocks"), block.blocks);
+        }
+        out.push_back(std::move(block));
+    }
+    return true;
+}
+
+std::string stringOr(const Json &object, const char *key,
+                     const std::string &fallback = {}) {
+    const Json &value = object.get(key);
+    return value.isString() ? value.asString() : fallback;
+}
+
+}  // namespace
+
+bool loadResourceBytes(HMODULE module, int resourceId,
+                       std::vector<unsigned char> &out) {
+    if (!module) module = GetModuleHandleW(nullptr);
+    HRSRC res = FindResourceW(module, MAKEINTRESOURCEW(resourceId), RT_RCDATA);
+    if (!res) return false;
+    DWORD size = SizeofResource(module, res);
+    if (size == 0) return false;
+    HGLOBAL handle = LoadResource(module, res);
+    if (!handle) return false;
+    const void *data = LockResource(handle);
+    if (!data) return false;
+    out.assign(static_cast<const unsigned char *>(data),
+               static_cast<const unsigned char *>(data) + size);
+    return true;
+}
+
+bool inflateZlib(const unsigned char *data, size_t size, std::string &out,
+                 std::string *error) {
+    out.clear();
+    if (!data || size == 0) {
+        if (error) *error = "empty zlib stream";
+        return false;
+    }
+    mz_stream stream{};
+    if (mz_inflateInit(&stream) != MZ_OK) {
+        if (error) *error = "mz_inflateInit failed";
+        return false;
+    }
+    stream.next_in = const_cast<unsigned char *>(data);
+    stream.avail_in = static_cast<mz_uint>(size);
+    unsigned char buffer[32768];
+    int status = MZ_OK;
+    size_t total = 0;
+    do {
+        stream.next_out = buffer;
+        stream.avail_out = static_cast<mz_uint>(sizeof(buffer));
+        status = mz_inflate(&stream, MZ_NO_FLUSH);
+        if (status != MZ_OK && status != MZ_STREAM_END) {
+            mz_inflateEnd(&stream);
+            if (error) *error = "zlib inflate failed";
+            return false;
+        }
+        size_t produced = sizeof(buffer) - stream.avail_out;
+        if (total + produced > 32u * 1024u * 1024u) {
+            mz_inflateEnd(&stream);
+            if (error) *error = "zlib output too large";
+            return false;
+        }
+        out.append(reinterpret_cast<const char *>(buffer), produced);
+        total += produced;
+    } while (status != MZ_STREAM_END);
+    mz_inflateEnd(&stream);
+    return true;
+}
+
+bool loadZlibResource(HMODULE module, int resourceId, std::string &out,
+                      std::string *error) {
+    std::vector<unsigned char> packed;
+    if (!loadResourceBytes(module, resourceId, packed)) {
+        if (error) {
+            char buffer[96];
+            std::snprintf(buffer, sizeof(buffer), "resource %d not found",
+                          resourceId);
+            *error = buffer;
+        }
+        return false;
+    }
+    return inflateZlib(packed.data(), packed.size(), out, error);
+}
+
+std::string fillTemplate(const std::string &text,
+                         const std::map<std::string, std::string> &params) {
+    std::string current = text;
+    for (int pass = 0; pass < 8; ++pass) {
+        std::string next;
+        next.reserve(current.size() + 32);
+        bool changed = false;
+        size_t pos = 0;
+        while (pos < current.size()) {
+            size_t open = current.find('{', pos);
+            if (open == std::string::npos) {
+                next.append(current, pos, std::string::npos);
+                break;
+            }
+            next.append(current, pos, open - pos);
+            size_t close = current.find('}', open + 1);
+            if (close != std::string::npos) {
+                const std::string key =
+                    current.substr(open + 1, close - open - 1);
+                auto it = params.find(key);
+                if (it != params.end()) {
+                    next += it->second;
+                    changed = true;
+                    pos = close + 1;
+                    continue;
+                }
+            }
+            next.push_back('{');
+            pos = open + 1;
+        }
+        if (!changed || next == current) {
+            current = next;
+            break;
+        }
+        current = next;
+    }
+    return current;
+}
+
+std::string imageKeyFor(const std::string &key) {
+    static const std::map<std::string, std::string> mapping = {
+        {"straight", "straight"},
+        {"takbir", "takbir"},
+        {"qiyom", "qiyom"},
+        {"ruku", "ruku"},
+        {"sajda", "sajda"},
+        {"jalsa", "jalsa"},
+        {"jalsa-tashahhud", "jalsa-tashahhud"},
+        {"jalsa-legs", "jalsa-legs"},
+        // Backwards compatibility: the old single image of the left turn.
+        {"salam", "salam-left"},
+        {"salam-right", "salam-right"},
+        {"salam-left", "salam-left"},
+        {"dua", "dua"},
+    };
+    auto it = mapping.find(key);
+    if (it == mapping.end()) return {};
+    return "education/" + it->second;
+}
+
+std::vector<GuideStep> resolvePrayerSteps(const Json &prayer,
+                                          const Json &steps,
+                                          const Json &surahs,
+                                          const Json &quotes) {
+    std::map<std::string, const Json *> templates;
+    for (const Json &item : steps.array()) {
+        if (!item.isObject()) continue;
+        const std::string id = item.get("id").asString();
+        if (!id.empty()) templates[id] = &item;
+    }
+
+    std::map<std::string, std::string> params;
+    if (quotes.isObject()) {
+        for (const auto &entry : quotes.object()) {
+            if (entry.second.isString()) {
+                params[entry.first] = entry.second.asString();
+            }
+        }
+    }
+    params["prayer_name"] = stringOr(prayer, "name");
+    params["rakaats"] = std::to_string(prayer.get("rakaats").asInt());
+    params["type_label"] = stringOr(prayer, "type_label");
+    params["surah_note"] = stringOr(prayer, "surah_note");
+    params["recite_early"] = stringOr(prayer, "recite_early");
+    params["recite_late"] = stringOr(prayer, "recite_late");
+    std::string fatiha;
+    for (const Json &surah : surahs.array()) {
+        if (surah.get("id").asString() == "al_fatiha") {
+            fatiha = stringOr(surah, "text");
+            break;
+        }
+    }
+    params["surah_al_fatiha"] = fatiha;
+
+    std::vector<GuideStep> result;
+    if (!prayer.get("steps").isArray()) return result;
+    int rakat = 1;
+    for (const Json &ref : prayer.get("steps").array()) {
+        std::string id;
+        std::string surahKey;
+        if (ref.isString()) {
+            id = ref.asString();
+        } else if (ref.isObject()) {
+            id = stringOr(ref, "id");
+            surahKey = stringOr(ref, "surah");
+        }
+        auto it = templates.find(id);
+        if (it == templates.end()) continue;
+        const Json &tmpl = *it->second;
+        if (id == "qiyam_continuation" || id == "qiyam_fard_continuation") {
+            ++rakat;
+        }
+        std::map<std::string, std::string> stepParams = params;
+        if (!surahKey.empty()) {
+            for (const Json &surah : surahs.array()) {
+                if (surah.get("id").asString() == surahKey) {
+                    stepParams["surah_name"] = stringOr(surah, "name");
+                    stepParams["surah_extra"] = stringOr(surah, "text");
+                    break;
+                }
+            }
+        }
+
+        GuideStep step;
+        step.title = stringOr(tmpl, "title");
+        step.titleInfo = stringOr(tmpl, "title_info");
+        step.label = "Ракаат " + std::to_string(rakat);
+        const Json &image = tmpl.get("image");
+        auto addImageKey = [&step](const std::string &name) {
+            const std::string key = imageKeyFor(name);
+            if (!key.empty()) step.imageKeys.push_back(key);
+        };
+        if (image.isString()) {
+            addImageKey(image.asString());
+        } else if (image.isArray()) {
+            for (const Json &entry : image.array()) {
+                if (entry.isString()) addImageKey(entry.asString());
+            }
+        }
+        step.vertical = stringOr(tmpl, "image_layout") == "vertical";
+        for (const Json &message : tmpl.get("messages").array()) {
+            GuideMessage out;
+            out.type = message.get("type").asInt(1) == 2 ? 2 : 1;
+            out.text = fillTemplate(stringOr(message, "text"), stepParams);
+            step.messages.push_back(std::move(out));
+        }
+        result.push_back(std::move(step));
+    }
+    return result;
+}
+
+const std::vector<std::string> &GuideData::prayerKeys() {
+    static const std::vector<std::string> keys = {
+        kPrayerKeys[0], kPrayerKeys[1], kPrayerKeys[2],
+        kPrayerKeys[3], kPrayerKeys[4], kPrayerKeys[5],
+    };
+    return keys;
+}
+
+bool GuideData::loadFromResources(HMODULE module) {
+    std::string json;
+    std::string error;
+    if (!loadZlibResource(module, IDR_GUIDE_DATA, json, &error)) {
+        return false;
+    }
+    return loadFromJson(json, &error);
+}
+
+bool GuideData::loadFromJson(const std::string &json, std::string *error) {
+    std::string parseError;
+    Json root = Json::parse(json, &parseError);
+    if (!root.isObject()) {
+        if (error) {
+            *error = parseError.empty() ? "guide JSON is not an object"
+                                        : parseError;
+        }
+        return false;
+    }
+
+    m_imageCache.clear();
+    m_images.clear();
+    m_prayers.clear();
+    m_positions.clear();
+    m_articles.clear();
+    m_formulas.clear();
+    m_surahs.clear();
+    m_taharat.clear();
+    m_root = std::move(root);
+
+    for (const Json &item : m_root.get("images").array()) {
+        ImageAsset asset;
+        asset.key = stringOr(item, "key");
+        asset.resource = item.get("resource").asInt();
+        asset.width = item.get("width").asInt();
+        asset.height = item.get("height").asInt();
+        if (!asset.key.empty() && asset.resource != 0 && asset.width > 0
+            && asset.height > 0) {
+            m_images.push_back(std::move(asset));
+        }
+    }
+
+    for (const Json &item : m_root.get("surahs").array()) {
+        SurahInfo surah;
+        surah.id = stringOr(item, "id");
+        surah.name = stringOr(item, "name");
+        surah.text = stringOr(item, "text");
+        if (!surah.id.empty()) m_surahs.push_back(std::move(surah));
+    }
+    for (const Json &item : m_root.get("formulas").array()) {
+        FormulaInfo formula;
+        formula.code = stringOr(item, "code");
+        formula.name = stringOr(item, "name");
+        formula.text = stringOr(item, "text");
+        if (!formula.code.empty()) m_formulas.push_back(std::move(formula));
+    }
+
+    const Json &prayersJson = m_root.get("prayers");
+    const Json &stepsJson = m_root.get("steps");
+    const Json &surahsJson = m_root.get("surahs");
+    const Json &quotesJson = m_root.get("quotes");
+    for (const std::string &key : prayerKeys()) {
+        const Json &pj = prayersJson.get(key);
+        if (!pj.isObject()) continue;
+        PrayerInfo info;
+        info.key = key;
+        info.name = text("namaz." + key + "_name", stringOr(pj, "name", key));
+        info.subtitle = text("namaz." + key + "_subtitle");
+        info.rakaats = text("namaz." + key + "_rakaats",
+                            std::to_string(pj.get("rakaats").asInt()));
+        info.duration = text("namaz." + key + "_duration");
+        info.instruction = text("namaz." + key + "_instruction");
+        info.p1 = text("namaz." + key + "_p1");
+        info.p2 = text("namaz." + key + "_p2");
+        info.p3 = text("namaz." + key + "_p3");
+        info.rakaatsCount = pj.get("rakaats").asInt();
+        info.typeLabel = stringOr(pj, "type_label");
+        info.surahNote = stringOr(pj, "surah_note");
+        info.reciteEarly = stringOr(pj, "recite_early");
+        info.reciteLate = stringOr(pj, "recite_late");
+        info.steps = resolvePrayerSteps(pj, stepsJson, surahsJson, quotesJson);
+        m_prayers.push_back(std::move(info));
+    }
+
+    parsePositions();
+    parseArticles();
+    parseTaharat();
+
+    if (m_prayers.size() != 6 || m_positions.size() != 9
+        || m_articles.size() != 6 || m_formulas.size() != 19
+        || m_surahs.size() != 4 || m_taharat.size() != 9) {
+        if (error) *error = "unexpected guide data counts";
+        return false;
+    }
+    return true;
+}
+
+void GuideData::parsePositions() {
+    struct Entry {
+        const char *file;
+        const char *descKey;
+    };
+    static const Entry entries[] = {
+        {"takbir", "takbir"},       {"qiyom", "qiyom"},
+        {"ruku", "ruku"},           {"sajda", "sajda"},
+        {"jalsa", "jalsa"},         {"jalsa-tashahhud", "tashahhud"},
+        {"salam-left", "salam"},    {"straight", "straight"},
+        {"dua", "dua"},
+    };
+    for (const Entry &entry : entries) {
+        PositionInfo info;
+        info.imageKey = std::string("education/") + entry.file;
+        const std::string key = std::string("education.pos_") + entry.descKey;
+        info.name = text(key, entry.file);
+        info.description = text(key + "_desc");
+        m_positions.push_back(std::move(info));
+    }
+}
+
+void GuideData::parseArticles() {
+    const Json &about = m_root.get("i18n").get("about_namaz");
+    const Json &list = about.get("list");
+    const Json &sections = about.get("sections");
+    int index = 0;
+    for (const Json &section : sections.array()) {
+        if (!section.isObject()) continue;
+        ArticleInfo article;
+        article.title = stringOr(section, "title");
+        if (index < static_cast<int>(list.array().size())) {
+            article.subtitle = stringOr(list.array()[static_cast<size_t>(index)],
+                                        "subtitle");
+        }
+        if (article.subtitle.empty()) {
+            article.subtitle = stringOr(section, "subtitle");
+        }
+        parseArticleBlocks(section.get("blocks"), article.blocks);
+        m_articles.push_back(std::move(article));
+        ++index;
+    }
+}
+
+void GuideData::parseTaharat() {
+    GuideStep intention;
+    intention.title = text("taharat.title_full_0", "Намерение");
+    intention.label = text("taharat.step", "Шаг 1");
+    // The i18n string is "Шаг #const из 9"; replace the placeholder.
+    if (intention.label.find("#const") != std::string::npos) {
+        intention.label = "Шаг 1";
+    }
+    intention.imageKeys = {"taharat/step_1"};
+    for (const char *key : {"niyat_intro", "niyat_p1", "niyat_p2", "niyat_p3",
+                            "auzu", "niyat_p4"}) {
+        const std::string value = text(std::string("taharat.") + key);
+        if (!value.empty()) intention.messages.push_back({1, value});
+    }
+    m_taharat.push_back(std::move(intention));
+
+    for (int number = 1; number <= 8; ++number) {
+        GuideStep step;
+        step.title = text("taharat.title_full_" + std::to_string(number),
+                          "Шаг " + std::to_string(number));
+        step.label = "Шаг " + std::to_string(number + 1);
+        step.imageKeys = {"taharat/step_" + std::to_string(number)};
+        const std::string value =
+            text("taharat.step_" + std::to_string(number));
+        if (!value.empty()) step.messages.push_back({1, value});
+        m_taharat.push_back(std::move(step));
+    }
+}
+
+const PrayerInfo *GuideData::prayer(const std::string &key) const {
+    const int index = prayerIndex(key);
+    if (index < 0) return nullptr;
+    return &m_prayers[static_cast<size_t>(index)];
+}
+
+int GuideData::prayerIndex(const std::string &key) const {
+    for (size_t i = 0; i < m_prayers.size(); ++i) {
+        if (m_prayers[i].key == key) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+const ImageAsset *GuideData::image(const std::string &key) const {
+    for (const ImageAsset &asset : m_images) {
+        if (asset.key == key) return &asset;
+    }
+    return nullptr;
+}
+
+bool GuideData::loadImageRgba(const std::string &key, int &width, int &height,
+                              std::vector<unsigned char> &rgba,
+                              std::string *error) const {
+    auto cached = m_imageCache.find(key);
+    if (cached != m_imageCache.end()) {
+        width = cached->second.width;
+        height = cached->second.height;
+        rgba = cached->second.rgba;
+        return true;
+    }
+    const ImageAsset *asset = image(key);
+    if (!asset) {
+        if (error) *error = "image not found: " + key;
+        return false;
+    }
+    std::string raw;
+    if (!loadZlibResource(nullptr, asset->resource, raw, error)) {
+        return false;
+    }
+    if (raw.size() < 12 || std::memcmp(raw.data(), "SGIM", 4) != 0) {
+        if (error) *error = "bad image header: " + key;
+        return false;
+    }
+    const unsigned char *bytes =
+        reinterpret_cast<const unsigned char *>(raw.data());
+    const int w = static_cast<int>(readLe32(bytes + 4));
+    const int h = static_cast<int>(readLe32(bytes + 8));
+    const size_t expected = 12u + static_cast<size_t>(w) * static_cast<size_t>(h) * 4u;
+    if (w <= 0 || h <= 0 || raw.size() != expected) {
+        if (error) *error = "bad image size: " + key;
+        return false;
+    }
+    CachedImage entry;
+    entry.width = w;
+    entry.height = h;
+    entry.rgba.assign(bytes + 12, bytes + raw.size());
+    width = w;
+    height = h;
+    rgba = entry.rgba;
+    m_imageCache[key] = std::move(entry);
+    return true;
+}
+
+std::string GuideData::text(const std::string &key,
+                            const std::string &fallback) const {
+    const Json *node = &m_root.get("i18n");
+    size_t pos = 0;
+    while (pos <= key.size()) {
+        size_t dot = key.find('.', pos);
+        const std::string part =
+            key.substr(pos, dot == std::string::npos ? std::string::npos : dot - pos);
+        if (!node->isObject()) return fallback;
+        const Json &child = node->get(part);
+        if (child.isNull()) return fallback;
+        node = &child;
+        if (dot == std::string::npos) break;
+        pos = dot + 1;
+    }
+    if (!node->isString()) return fallback;
+    const std::string value = node->asString();
+    return value.empty() ? fallback : value;
+}

@@ -1,0 +1,86 @@
+#pragma once
+
+// Dialogs, menu and accelerators.
+#define IDR_MAINMENU 101
+#define IDI_APP 102
+#define IDD_ABOUT 103
+#define IDR_ACCEL 104
+
+// Commands.
+#define IDM_EXIT 40001
+#define IDM_PRAYER_FAJR 40010
+#define IDM_PRAYER_DHUHR 40011
+#define IDM_PRAYER_ASR 40012
+#define IDM_PRAYER_MAGHRIB 40013
+#define IDM_PRAYER_ISHA 40014
+#define IDM_PRAYER_VITIR 40015
+#define IDM_BACK_TO_LIST 40016
+#define IDM_TAB_NAMAZ 40020
+#define IDM_TAB_WUDU 40021
+#define IDM_TAB_POSITIONS 40022
+#define IDM_TAB_ABOUT 40023
+#define IDM_TAB_FORMULAS 40024
+#define IDM_TAB_SURAHS 40025
+#define IDM_TOGGLE_OPEN_LAST 40030
+#define IDM_ABOUT 40040
+
+// Main window controls.
+#define IDC_TAB 1101
+#define IDC_STATUS 1102
+
+// Prayers tab: list and detail.
+#define IDC_PRAYER_TITLE 1201
+#define IDC_PRAYER_SUBTITLE 1202
+#define IDC_PRAYER_LIST 1203
+#define IDC_PRAYER_DETAIL 1204
+#define IDC_PRAYER_START 1205
+
+// Prayer step page (inside the Prayers tab).
+#define IDC_STEP_BACK 1210
+#define IDC_STEP_TITLE 1211
+#define IDC_STEP_COUNTER 1212
+#define IDC_STEP_PROGRESS 1213
+#define IDC_STEP_IMAGE1 1214
+#define IDC_STEP_IMAGE2 1215
+#define IDC_STEP_TEXT 1216
+#define IDC_STEP_PREV 1217
+#define IDC_STEP_NEXT 1218
+
+// Taharat (wudu) tab.
+#define IDC_WUDU_TITLE 1301
+#define IDC_WUDU_COUNTER 1302
+#define IDC_WUDU_PROGRESS 1303
+#define IDC_WUDU_IMAGE1 1304
+#define IDC_WUDU_IMAGE2 1305
+#define IDC_WUDU_TEXT 1306
+#define IDC_WUDU_PREV 1307
+#define IDC_WUDU_NEXT 1308
+
+// Positions tab.
+#define IDC_POS_TITLE 1401
+#define IDC_POS_SUBTITLE 1402
+#define IDC_POS_LIST 1403
+#define IDC_POS_IMAGE 1404
+#define IDC_POS_NAME 1405
+#define IDC_POS_TEXT 1406
+
+// About the prayer tab.
+#define IDC_ABOUT_TITLE_BAR 1501
+#define IDC_ABOUT_SUBTITLE 1502
+#define IDC_ABOUT_LIST 1503
+#define IDC_ABOUT_TEXT 1504
+
+// Formulas tab.
+#define IDC_FORM_TITLE 1601
+#define IDC_FORM_SUBTITLE 1602
+#define IDC_FORM_TEXT 1603
+
+// Short surahs tab.
+#define IDC_SURA_TITLE 1701
+#define IDC_SURA_SUBTITLE 1702
+#define IDC_SURA_TEXT 1703
+
+// About dialog.
+#define IDC_ABOUT_ICON 2001
+#define IDC_ABOUT_BOX_TITLE 2002
+#define IDC_ABOUT_DIALOG_TEXT 2003
