@@ -463,7 +463,7 @@ void MainWindow::createControls() {
     addListColumn(m_prayerList, 0, L"Намаз", 150);
     addListColumn(m_prayerList, 1, L"Ракааты", 70, LVCFMT_RIGHT);
     addListColumn(m_prayerList, 2, L"Время", 96);
-    m_prayerDetail = createRichEdit(IDC_PRAYER_DETAIL);
+    m_prayerDetail = createRichEdit(IDC_PRAYER_DETAIL, false);
     m_prayerStart = createButton(IDC_PRAYER_START, L"Открыть урок", true);
 
     // ---- Step player for a prayer ---------------------------------------
@@ -837,7 +837,7 @@ void MainWindow::layoutOverview(const RECT &inner, HDC dc, int fontH,
     const int listTop = y;
 
     const int btnH = std::max(sx(23), fontH + sx(6));
-    const int descH = std::max(sx(64), fontH * 3 + sx(8));
+    const int descH = std::max(sx(270), fontH * 14 + sx(8));
     const int buttonTextW = dc
         ? measureTextWidth(dc, m_font, L"Открыть урок") : sx(80);
     const int btnW = std::max(sx(75), buttonTextW + sx(24));
