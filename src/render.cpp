@@ -199,8 +199,9 @@ void applyTextDocument(HWND richEdit, const TextDocument &doc,
             pf.dwMask |= PFM_RTLPARA;
             pf.wEffects |= PFE_RTLPARA;
         }
-        pf.dxStartIndent = para.leftIndent * 15;
-        pf.dxRightIndent = para.rightIndent * 15;
+        constexpr int kSidePadding = 10;
+        pf.dxStartIndent = (para.leftIndent + kSidePadding) * 15;
+        pf.dxRightIndent = (para.rightIndent + kSidePadding) * 15;
         pf.dySpaceBefore = para.spaceBefore * 15;
         pf.dySpaceAfter = para.spaceAfter * 15;
         CHARRANGE range{para.start, para.end};

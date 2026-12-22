@@ -1929,7 +1929,8 @@ void MainWindow::activatePrayer(int prayerIndex, int step, bool finished) {
     if (m_prayerLastStep.size() != prayers.size()) {
         m_prayerLastStep.assign(prayers.size(), 0);
     }
-    m_prayerLastStep[static_cast<size_t>(prayerIndex)] = m_prayerStep;
+    m_prayerLastStep[static_cast<size_t>(prayerIndex)] =
+        m_prayerFinished ? 0 : m_prayerStep;
     if (m_prayerList) {
         m_suppressListEvents = true;
         selectListRow(m_prayerList, prayerIndex);
@@ -2026,7 +2027,8 @@ void MainWindow::prayerStepNext() {
         m_prayerFinished = true;
     }
     if (m_prayerLastStep.size() == prayers.size()) {
-        m_prayerLastStep[static_cast<size_t>(idx)] = m_prayerStep;
+        m_prayerLastStep[static_cast<size_t>(idx)] =
+            m_prayerFinished ? 0 : m_prayerStep;
     }
     updatePrayerStepView();
     syncTreeToPage();
@@ -2250,7 +2252,7 @@ void MainWindow::saveWindowState() {
             m_prayerSelected, 0, static_cast<int>(prayers.size()) - 1);
         m_settings->lastPrayer = prayers[static_cast<size_t>(idx)].key;
     }
-    m_settings->lastPrayerStep = m_prayerStep;
+    m_settings->lastPrayerStep = m_prayerFinished ? 0 : m_prayerStep;
     m_settings->lastWuduStep = m_wuduStep;
     m_settings->lastPosition = m_positionSelected;
     m_settings->lastArticle = m_articleSelected;
@@ -2399,9 +2401,25 @@ LRESULT MainWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
     case WM_CREATE:
         return onCreate() ? 0 : -1;
+    case WM_CTLCOLOREDIT:
     case WM_CTLCOLORSTATIC: {
         HDC dc = reinterpret_cast<HDC>(wParam);
         HWND control = reinterpret_cast<HWND>(lParam);
+        wchar_t className[64] = L"";
+        if (control) GetClassNameW(control, className, 64);
+        const bool windowBackground =
+            message == WM_CTLCOLOREDIT
+            || _wcsnicmp(className, L"RICHEDIT", 8) == 0
+            || _wcsicmp(className, L"EDIT") == 0;
+        if (windowBackground) {
+            SetBkMode(dc, OPAQUE);
+            SetBkColor(dc, GetSysColor(COLOR_WINDOW));
+            SetTextColor(dc, GetSysColor(
+                control && !IsWindowEnabled(control)
+                    ? COLOR_GRAYTEXT : COLOR_WINDOWTEXT));
+            return reinterpret_cast<LRESULT>(
+                GetSysColorBrush(COLOR_WINDOW));
+        }
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, GetSysColor(
             control && !IsWindowEnabled(control)
