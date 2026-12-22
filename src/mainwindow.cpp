@@ -394,7 +394,7 @@ void MainWindow::fitActivePlayerText() {
 
 HWND MainWindow::createStatic(int id, const wchar_t *text, DWORD style) {
     return CreateWindowExW(
-        0, L"STATIC", text,
+        WS_EX_TRANSPARENT, L"STATIC", text,
         WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | style, 0, 0, 0, 0, m_hwnd,
         id ? reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)) : nullptr,
         m_instance, nullptr);
