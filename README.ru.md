@@ -95,7 +95,7 @@ Islamic Library перенесён на Win32 как отдельная полн
 
 ### Установщик
 
-Скачайте `SalaatGuide-1.0.11-setup.exe` со страницы
+Скачайте `SalaatGuide-1.0.12-setup.exe` со страницы
 [Releases](https://github.com/ikhlasulov/salaat-guide/releases) и запустите.
 Стандартный мастер установит приложение для всех пользователей:
 
@@ -108,12 +108,12 @@ Islamic Library перенесён на Win32 как отдельная полн
 
 ### Portable-архив
 
-Скачайте `SalaatGuide-1.0.11-win32.zip` со страницы
+Скачайте `SalaatGuide-1.0.12-win32.zip` со страницы
 [Releases](https://github.com/ikhlasulov/salaat-guide/releases), распакуйте в
 любую папку и запустите `SalaatGuide.exe`:
 
 ```text
-SalaatGuide-1.0.11-win32\
+SalaatGuide-1.0.12-win32\
   SalaatGuide.exe
   LICENSE
   THIRD_PARTY.md
@@ -165,7 +165,7 @@ build/test_guide.exe    — консольный прогон тестов яд�
 ISCC.exe installer\SalaatGuide.iss
 ```
 
-Получается `dist/SalaatGuide-1.0.11-setup.exe`.
+Получается `dist/SalaatGuide-1.0.12-setup.exe`.
 
 ## Тестирование
 
@@ -231,7 +231,7 @@ tools/               import_data.py, pack_data.py, make_icon.py
   (намазы, шаблоны шагов, цитаты, суры, тахарат, позы и статьи). Названия
   формул взяты из Maktaba.
 - **Иллюстрации поз**: оригинальные ассеты Android-приложения inNamaz (XAPK
-  11.0.11, `assets/flutter_assets/assets/education/`).
+  11.0.12, `assets/flutter_assets/assets/education/`).
 - **Арабские оригиналы**: API Quran.com (текст `imlaei`), страницы хадисов на
   Sunnah.com (Сахих аль-Бухари, Сунан Аби Дауд, Сунан ан-Насаи, Сахих
   Муслим) и Hisn al-Muslim на Sunnah.com; ссылки перечислены в

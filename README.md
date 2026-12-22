@@ -93,7 +93,7 @@ follows the system theme, colours and fonts.
 
 ### Installer
 
-Download `SalaatGuide-1.0.11-setup.exe` from
+Download `SalaatGuide-1.0.12-setup.exe` from
 [Releases](https://github.com/ikhlasulov/salaat-guide/releases) and run it.
 The standard wizard installs the application for all users:
 
@@ -106,12 +106,12 @@ and the standard uninstaller (`unins000.exe` / `unins000.dat`).
 
 ### Portable archive
 
-Download `SalaatGuide-1.0.11-win32.zip` from
+Download `SalaatGuide-1.0.12-win32.zip` from
 [Releases](https://github.com/ikhlasulov/salaat-guide/releases), extract it to
 any folder and run `SalaatGuide.exe`:
 
 ```text
-SalaatGuide-1.0.11-win32\
+SalaatGuide-1.0.12-win32\
   SalaatGuide.exe
   LICENSE
   THIRD_PARTY.md
@@ -164,7 +164,7 @@ from `installer/SalaatGuide.iss`:
 ISCC.exe installer\SalaatGuide.iss
 ```
 
-It produces `dist/SalaatGuide-1.0.11-setup.exe`.
+It produces `dist/SalaatGuide-1.0.12-setup.exe`.
 
 ## Testing
 
@@ -229,7 +229,7 @@ tools/               import_data.py, pack_data.py, make_icon.py
   project (prayers, step templates, quotes, surahs, taharat, positions and
   articles). Formula names come from Maktaba.
 - **Pose illustrations**: original assets of the inNamaz Android application
-  (XAPK 11.0.11, `assets/flutter_assets/assets/education/`).
+  (XAPK 11.0.12, `assets/flutter_assets/assets/education/`).
 - **Arabic originals**: Quran.com API (`imlaei` text), Sunnah.com hadith pages
   (Sahih al-Bukhari, Sunan Abi Dawud, Sunan an-Nasa'i, Sahih Muslim) and Hisn
   al-Muslim on Sunnah.com; references are listed in `data/arabic.json`.
