@@ -489,8 +489,8 @@ void testGuideData(const GuideData &guide) {
         // Takbir quote gets both transliteration and Arabic.
         const GuideMessage &takbirQuote = fajr->steps[1].messages[1];
         CHECK(takbirQuote.type == 2);
-        CHECK(takbirQuote.text == "«Аллаху Акбар!»");
-        CHECK(takbirQuote.arabic == "«اللَّهُ أَكْبَرُ!»");
+        CHECK(takbirQuote.text == "Аллаху Акбар");
+        CHECK(takbirQuote.arabic == "اللَّهُ أَكْبَرُ");
         // Original illustrations from the inNamaz assets (single image each;
         // jalsa and salam are the original combined illustrations).
         const GuideStep &takbir = fajr->steps[1];
