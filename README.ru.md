@@ -95,7 +95,7 @@ Islamic Library перенесён на Win32 как отдельная полн
 
 ### Установщик
 
-Скачайте `SalaatGuide-1.0.8-setup.exe` со страницы
+Скачайте `SalaatGuide-1.0.9-setup.exe` со страницы
 [Releases](https://github.com/ikhlasulov/salaat-guide/releases) и запустите.
 Стандартный мастер установит приложение для всех пользователей:
 
@@ -108,12 +108,12 @@ Islamic Library перенесён на Win32 как отдельная полн
 
 ### Portable-архив
 
-Скачайте `SalaatGuide-1.0.8-win32.zip` со страницы
+Скачайте `SalaatGuide-1.0.9-win32.zip` со страницы
 [Releases](https://github.com/ikhlasulov/salaat-guide/releases), распакуйте в
 любую папку и запустите `SalaatGuide.exe`:
 
 ```text
-SalaatGuide-1.0.8-win32\
+SalaatGuide-1.0.9-win32\
   SalaatGuide.exe
   LICENSE
   THIRD_PARTY.md
@@ -165,7 +165,7 @@ build/test_guide.exe    — консольный прогон тестов яд�
 ISCC.exe installer\SalaatGuide.iss
 ```
 
-Получается `dist/SalaatGuide-1.0.8-setup.exe`.
+Получается `dist/SalaatGuide-1.0.9-setup.exe`.
 
 ## Тестирование
 
