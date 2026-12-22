@@ -21,8 +21,8 @@ Islamic Library project («Исламская библиотека»):
   articles (`data/i18n/ru.json`);
 - images of ablution steps (`data/images/taharat/*.png`);
 - prayer position illustrations (`data/images/education/*.png`) are the
-  original assets of the inNamaz Android application (version 11.0.9, XAPK
-  `inNamaz+-+обучение+намазу_11.0.9_APKPure.xapk`, folder
+  original assets of the inNamaz Android application (version 13.0.0, XAPK
+  `inNamaz+-+обучение+намазу_13.0.0_APKPure.xapk`, folder
   `assets/flutter_assets/assets/education/`: takbir, qiyom, ruku, sajda,
   jalsa, salam, straight, dua).
 

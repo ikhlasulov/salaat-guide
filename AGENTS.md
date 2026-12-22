@@ -32,7 +32,7 @@ Maktaba (`../maktaba`).
   переимпортировать: `python3 tools/import_data.py` (нужен Pillow только для
   `tools/make_icon.py`; `pack_data.py` использует чистый Python).
 - Иллюстрации поз (`data/images/education/*.png`) — оригинальные ассеты
-  inNamaz из XAPK `inNamaz+-+обучение+намазу_11.0.9_APKPure.xapk`
+  inNamaz из XAPK `inNamaz+-+обучение+намазу_13.0.0_APKPure.xapk`
   (`assets/flutter_assets/assets/education/`): takbir, qiyom, ruku, sajda,
   jalsa, salam, straight, dua. Не перерисовывать и не заменять.
 - Арабские оригиналы с огласовками — `data/arabic.json` (источники указаны

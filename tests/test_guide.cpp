@@ -323,7 +323,7 @@ void testLocalizedContent() {
     int w = 0, h = 0;
     std::vector<unsigned char> rgba;
     CHECK(localized.loadImageRgba("education/takbir", w, h, rgba));
-    CHECK(w == 246 && h == 840);
+    CHECK(w == 432 && h == 624);
 
     // A missing locale falls back to Russian entirely.
     localized.setContentLanguage("de");
@@ -637,7 +637,7 @@ void testGuideData(const GuideData &guide) {
         CHECK(anyAlpha);
     }
     const ImageAsset *takbirImage = guide.image("education/takbir");
-    CHECK(takbirImage && takbirImage->width == 246 && takbirImage->height == 840);
+    CHECK(takbirImage && takbirImage->width == 432 && takbirImage->height == 624);
     const ImageAsset *wuduImage = guide.image("taharat/step_1");
     CHECK(wuduImage && wuduImage->width == 420 && wuduImage->height == 399);
     int badW = 0, badH = 0;
@@ -649,7 +649,7 @@ void testGuideData(const GuideData &guide) {
     const std::vector<unsigned char> *view2 =
         guide.loadImageRgbaView("education/takbir", viewW, viewH);
     CHECK(view1 != nullptr && view1 == view2);
-    CHECK(viewW == 246 && viewH == 840);
+    CHECK(viewW == 432 && viewH == 624);
 }
 
 void testImages(const GuideData &guide) {
@@ -664,7 +664,7 @@ void testImages(const GuideData &guide) {
     const double fitRatio = static_cast<double>(fit.width) / fit.height;
     CHECK(fitRatio > srcRatio - 0.02 && fitRatio < srcRatio + 0.02);
     CHECK(fit.rgba.size() == static_cast<size_t>(fit.width) * fit.height * 4u);
-    ScaledImage small = scaleRgbaFit(rgba, w, h, 1000, 1000);
+    ScaledImage small = scaleRgbaFit(rgba, w, h, w * 2, h * 2);
     CHECK(small.width == w && small.height == h);  // never upscaled
     ScaledImage empty = scaleRgbaFit(rgba, w, h, 0, 0);
     CHECK(empty.width == 0 && empty.height == 0);
