@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 
 #include "images.h"
+#include "localize.h"
 #include "resource.h"
 #include "util.h"
 #include "version.h"
@@ -80,6 +81,15 @@ void addListColumn(HWND list, int index, const wchar_t *title, int width,
     column.fmt = fmt;
     column.iSubItem = index;
     ListView_InsertColumn(list, index, &column);
+}
+
+void setListColumnText(HWND list, int index, const std::wstring &text) {
+    if (!list) return;
+    LVCOLUMNW column{};
+    column.mask = LVCF_TEXT;
+    column.iSubItem = index;
+    column.pszText = const_cast<wchar_t *>(text.c_str());
+    ListView_SetColumn(list, index, &column);
 }
 
 void addListRow(HWND list, int row, const std::vector<std::wstring> &values) {
@@ -168,7 +178,7 @@ bool MainWindow::create(int showCommand) {
         return false;
     }
 
-    HMENU menu = LoadMenuW(m_instance, MAKEINTRESOURCEW(IDR_MAINMENU));
+    HMENU menu = buildMenu();
 
     HDC screen = GetDC(nullptr);
     int screenDpi = screen ? GetDeviceCaps(screen, LOGPIXELSX) : 96;
@@ -217,6 +227,7 @@ bool MainWindow::create(int showCommand) {
         return false;
     }
     m_menu = menu;
+    updateMenuChecks();
 
     if (largeIcon) {
         SendMessageW(m_hwnd, WM_SETICON, ICON_BIG,
@@ -451,20 +462,25 @@ void MainWindow::createControls() {
         nullptr);
 
     // ---- Overview page (prayer list) ------------------------------------
-    m_overviewTitle = createStatic(IDC_OVERVIEW_TITLE, L"Уроки намаза",
-                                   SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
-    m_overviewSubtitle =
-        createStatic(IDC_OVERVIEW_SUBTITLE,
-                     L"Выберите намаз, чтобы открыть пошаговый урок.",
-                     SS_LEFT | SS_NOPREFIX);
+    m_overviewTitle = createStatic(
+        IDC_OVERVIEW_TITLE, tr(L"Уроки намаза", L"Prayer lessons").c_str(),
+        SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
+    m_overviewSubtitle = createStatic(
+        IDC_OVERVIEW_SUBTITLE,
+        tr(L"Выберите намаз, чтобы открыть пошаговый урок.",
+           L"Select a prayer to open the step-by-step lesson.")
+            .c_str(),
+        SS_LEFT | SS_NOPREFIX);
     m_prayerList = createListView(
         IDC_PRAYER_LIST, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER,
         LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS);
-    addListColumn(m_prayerList, 0, L"Намаз", 150);
-    addListColumn(m_prayerList, 1, L"Ракааты", 70, LVCFMT_RIGHT);
-    addListColumn(m_prayerList, 2, L"Время", 96);
+    addListColumn(m_prayerList, 0, tr(L"Намаз", L"Prayer").c_str(), 150);
+    addListColumn(m_prayerList, 1, tr(L"Ракааты", L"Rakaats").c_str(), 70,
+                  LVCFMT_RIGHT);
+    addListColumn(m_prayerList, 2, tr(L"Время", L"Time").c_str(), 96);
     m_prayerDetail = createRichEdit(IDC_PRAYER_DETAIL, false);
-    m_prayerStart = createButton(IDC_PRAYER_START, L"Открыть урок", true);
+    m_prayerStart = createButton(
+        IDC_PRAYER_START, tr(L"Открыть урок", L"Open lesson").c_str(), true);
 
     // ---- Step player for a prayer ---------------------------------------
     m_player.title = createStatic(IDC_STEP_TITLE, L"",
@@ -476,9 +492,12 @@ void MainWindow::createControls() {
     m_player.image1 = createBitmapStatic(IDC_STEP_IMAGE1);
     m_player.image2 = createBitmapStatic(IDC_STEP_IMAGE2);
     m_player.text = createRichEdit(IDC_STEP_TEXT, false);
-    m_player.prev = createButton(IDC_STEP_PREV, L"Назад");
-    m_player.restart = createButton(IDC_STEP_RESTART, L"Начать сначала");
-    m_player.next = createButton(IDC_STEP_NEXT, L"Далее", true);
+    m_player.prev =
+        createButton(IDC_STEP_PREV, tr(L"Назад", L"Back").c_str());
+    m_player.restart = createButton(
+        IDC_STEP_RESTART, tr(L"Начать сначала", L"Restart").c_str());
+    m_player.next =
+        createButton(IDC_STEP_NEXT, tr(L"Далее", L"Next").c_str(), true);
 
     // ---- Wudu (taharat) player ------------------------------------------
     m_wudu.title = createStatic(IDC_WUDU_TITLE, L"",
@@ -490,17 +509,23 @@ void MainWindow::createControls() {
     m_wudu.image1 = createBitmapStatic(IDC_WUDU_IMAGE1);
     m_wudu.image2 = createBitmapStatic(IDC_WUDU_IMAGE2);
     m_wudu.text = createRichEdit(IDC_WUDU_TEXT, false);
-    m_wudu.prev = createButton(IDC_WUDU_PREV, L"Назад");
-    m_wudu.restart = createButton(IDC_WUDU_RESTART, L"Начать сначала");
-    m_wudu.next = createButton(IDC_WUDU_NEXT, L"Далее", true);
+    m_wudu.prev =
+        createButton(IDC_WUDU_PREV, tr(L"Назад", L"Back").c_str());
+    m_wudu.restart = createButton(
+        IDC_WUDU_RESTART, tr(L"Начать сначала", L"Restart").c_str());
+    m_wudu.next =
+        createButton(IDC_WUDU_NEXT, tr(L"Далее", L"Next").c_str(), true);
 
     // ---- Positions page --------------------------------------------------
-    m_posTitle = createStatic(IDC_POS_TITLE, L"Позы намаза",
-                              SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
-    m_posSubtitle =
-        createStatic(IDC_POS_SUBTITLE,
-                     L"Выберите позу, чтобы увидеть иллюстрацию и описание.",
-                     SS_LEFT | SS_NOPREFIX);
+    m_posTitle = createStatic(
+        IDC_POS_TITLE, tr(L"Позы намаза", L"Prayer positions").c_str(),
+        SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
+    m_posSubtitle = createStatic(
+        IDC_POS_SUBTITLE,
+        tr(L"Выберите позу, чтобы увидеть иллюстрацию и описание.",
+           L"Select a position to see the illustration and description.")
+            .c_str(),
+        SS_LEFT | SS_NOPREFIX);
     m_posList = createListView(
         IDC_POS_LIST, LVS_EX_DOUBLEBUFFER,
         LVS_ICON | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_AUTOARRANGE);
@@ -510,18 +535,22 @@ void MainWindow::createControls() {
     m_posText = createStatic(IDC_POS_TEXT, L"", SS_LEFT | SS_NOPREFIX);
 
     // ---- About the prayer: index page -----------------------------------
-    m_aboutTitleBar = createStatic(IDC_ABOUT_TITLE_BAR, L"О намазе",
-                                   SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
-    m_aboutSubtitle =
-        createStatic(IDC_ABOUT_SUBTITLE,
-                     L"Выберите тему, чтобы открыть статью.",
-                     SS_LEFT | SS_NOPREFIX);
+    m_aboutTitleBar = createStatic(
+        IDC_ABOUT_TITLE_BAR, tr(L"О намазе", L"About prayer").c_str(),
+        SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
+    m_aboutSubtitle = createStatic(
+        IDC_ABOUT_SUBTITLE,
+        tr(L"Выберите тему, чтобы открыть статью.",
+           L"Select a topic to open the article.")
+            .c_str(),
+        SS_LEFT | SS_NOPREFIX);
     m_aboutList = createListView(
         IDC_ABOUT_LIST, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER,
         LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS);
-    addListColumn(m_aboutList, 0, L"Тема", 260);
-    addListColumn(m_aboutList, 1, L"О чём", 420);
-    m_aboutOpen = createButton(IDC_ABOUT_OPEN, L"Открыть статью", true);
+    addListColumn(m_aboutList, 0, tr(L"Тема", L"Topic").c_str(), 260);
+    addListColumn(m_aboutList, 1, tr(L"О чём", L"About").c_str(), 420);
+    m_aboutOpen = createButton(
+        IDC_ABOUT_OPEN, tr(L"Открыть статью", L"Open article").c_str(), true);
 
     // ---- Article page ----------------------------------------------------
     m_articleTitle = createStatic(IDC_ARTICLE_TITLE, L"",
@@ -531,20 +560,27 @@ void MainWindow::createControls() {
     m_articleText = createRichEdit(IDC_ARTICLE_TEXT);
 
     // ---- Formulas page ---------------------------------------------------
-    m_formTitle = createStatic(IDC_FORM_TITLE, L"Формулы",
+    m_formTitle = createStatic(IDC_FORM_TITLE,
+                               tr(L"Формулы", L"Formulas").c_str(),
                                SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
     m_formSubtitle = createStatic(
         IDC_FORM_SUBTITLE,
-        L"Такбир, сана, ташаххуд, салават и дуа в одном месте.",
+        tr(L"Такбир, сана, ташаххуд, салават и дуа в одном месте.",
+           L"Takbir, sana, tashahhud, salawat and dua in one place.")
+            .c_str(),
         SS_LEFT | SS_NOPREFIX);
     m_formText = createRichEdit(IDC_FORM_TEXT);
 
     // ---- Short surahs page ----------------------------------------------
-    m_suraTitle = createStatic(IDC_SURA_TITLE, L"Короткие суры",
+    m_suraTitle = createStatic(IDC_SURA_TITLE,
+                               tr(L"Короткие суры", L"Short surahs").c_str(),
                                SS_LEFT | SS_NOPREFIX | SS_CENTERIMAGE);
-    m_suraSubtitle = createStatic(IDC_SURA_SUBTITLE,
-                                  L"Транслитерация четырёх сур.",
-                                  SS_LEFT | SS_NOPREFIX);
+    m_suraSubtitle = createStatic(
+        IDC_SURA_SUBTITLE,
+        tr(L"Транслитерация четырёх сур.",
+           L"Transliteration of four surahs.")
+            .c_str(),
+        SS_LEFT | SS_NOPREFIX);
     m_suraText = createRichEdit(IDC_SURA_TEXT);
 }
 
@@ -663,13 +699,15 @@ HTREEITEM MainWindow::addTreeItem(HTREEITEM parent, const std::wstring &text,
 
 void MainWindow::buildTree() {
     if (!m_tree) return;
+    const bool previousSuppress = m_suppressTreeEvents;
+    m_suppressTreeEvents = true;
     TreeView_DeleteAllItems(m_tree);
     m_treeData.clear();
     m_prayerNodes.assign(m_guide->prayers().size(), nullptr);
     m_articleNodes.clear();
 
-    m_treeRootOverview =
-        addTreeItem(nullptr, L"Намаз", {TreeNodeKind::Overview, 0, 0});
+    m_treeRootOverview = addTreeItem(
+        nullptr, tr(L"Намаз", L"Prayer"), {TreeNodeKind::Overview, 0, 0});
     for (size_t i = 0; i < m_guide->prayers().size(); ++i) {
         const PrayerInfo &prayer = m_guide->prayers()[i];
         m_prayerNodes[i] = addTreeItem(
@@ -677,22 +715,29 @@ void MainWindow::buildTree() {
             {TreeNodeKind::Prayer, static_cast<int>(i), 0});
     }
 
-    m_treeWudu =
-        addTreeItem(nullptr, L"Омовение (вуду)", {TreeNodeKind::Wudu, 0, 0});
-    m_treePositions =
-        addTreeItem(nullptr, L"Позы намаза", {TreeNodeKind::Positions, 0, 0});
-    m_treeAbout = addTreeItem(nullptr, L"О намазе", {TreeNodeKind::About, 0, 0});
+    m_treeWudu = addTreeItem(
+        nullptr, tr(L"Омовение (вуду)", L"Ablution (wudu)"),
+        {TreeNodeKind::Wudu, 0, 0});
+    m_treePositions = addTreeItem(
+        nullptr, tr(L"Позы намаза", L"Prayer positions"),
+        {TreeNodeKind::Positions, 0, 0});
+    m_treeAbout = addTreeItem(
+        nullptr, tr(L"О намазе", L"About prayer"),
+        {TreeNodeKind::About, 0, 0});
     for (size_t i = 0; i < m_guide->articles().size(); ++i) {
         m_articleNodes.push_back(addTreeItem(
             m_treeAbout, wide(m_guide->articles()[i].title),
             {TreeNodeKind::Article, static_cast<int>(i), 0}));
     }
-    m_treeFormulas =
-        addTreeItem(nullptr, L"Формулы", {TreeNodeKind::Formulas, 0, 0});
-    m_treeSurahs =
-        addTreeItem(nullptr, L"Короткие суры", {TreeNodeKind::Surahs, 0, 0});
+    m_treeFormulas = addTreeItem(
+        nullptr, tr(L"Формулы", L"Formulas"),
+        {TreeNodeKind::Formulas, 0, 0});
+    m_treeSurahs = addTreeItem(
+        nullptr, tr(L"Короткие суры", L"Short surahs"),
+        {TreeNodeKind::Surahs, 0, 0});
 
     TreeView_Expand(m_tree, m_treeRootOverview, TVE_EXPAND);
+    m_suppressTreeEvents = previousSuppress;
 }
 
 const MainWindow::TreeNodeData *MainWindow::nodeData(HTREEITEM item) const {
@@ -839,7 +884,8 @@ void MainWindow::layoutOverview(const RECT &inner, HDC dc, int fontH,
     const int btnH = std::max(sx(23), fontH + sx(6));
     const int descH = std::max(sx(270), fontH * 14 + sx(8));
     const int buttonTextW = dc
-        ? measureTextWidth(dc, m_font, L"Открыть урок") : sx(80);
+        ? measureTextWidth(dc, m_font, tr(L"Открыть урок", L"Open lesson"))
+        : sx(80);
     const int btnW = std::max(sx(75), buttonTextW + sx(24));
     const int buttonY = inner.bottom - btnH;
     if (m_prayerStart) {
@@ -858,8 +904,8 @@ void MainWindow::layoutOverview(const RECT &inner, HDC dc, int fontH,
     }
 
     if (m_prayerList && dc) {
-        int col1 = measureTextWidth(dc, m_font, L"Ракааты");
-        int col2 = measureTextWidth(dc, m_font, L"Время");
+        int col1 = measureTextWidth(dc, m_font, tr(L"Ракааты", L"Rakaats"));
+        int col2 = measureTextWidth(dc, m_font, tr(L"Время", L"Time"));
         for (const PrayerInfo &prayer : m_guide->prayers()) {
             col1 = std::max(col1,
                             measureTextWidth(dc, m_font, wide(prayer.rakaats)));
@@ -897,8 +943,9 @@ void MainWindow::applyPlayerText(PlayerUi &ui, bool prayerPlayer) {
             + (showAr ? "a1" : "a0") + (showTranslit ? "t1" : "t0");
         if (m_prayerFinished) {
             key += ":fin";
-            doc = buildFinishDocument(
-                m_guide->text("namaz.last_info_title", "Намаз завершен"));
+            doc = buildFinishDocument(m_guide->text(
+                "namaz.last_info_title",
+                utf8(tr(L"Намаз завершен", L"Prayer completed"))));
         } else if (!prayer.steps.empty()) {
             const int step = std::clamp(
                 m_prayerStep, 0, static_cast<int>(prayer.steps.size()) - 1);
@@ -907,7 +954,8 @@ void MainWindow::applyPlayerText(PlayerUi &ui, bool prayerPlayer) {
                                     showAr, showTranslit);
         } else {
             key += ":empty";
-            doc = buildFinishDocument("Данные не найдены.");
+            doc = buildFinishDocument(
+                utf8(tr(L"Данные не найдены.", L"Data not found.")));
         }
     } else {
         const auto &steps = m_guide->taharatSteps();
@@ -916,7 +964,8 @@ void MainWindow::applyPlayerText(PlayerUi &ui, bool prayerPlayer) {
             + (showAr ? "a1" : "a0") + (showTranslit ? "t1" : "t0");
         if (m_wuduFinished) {
             key += ":fin";
-            doc = buildFinishDocument("Омовение завершено");
+            doc = buildFinishDocument(
+                utf8(tr(L"Омовение завершено", L"Ablution completed")));
         } else {
             const int step = std::clamp(
                 m_wuduStep, 0, static_cast<int>(steps.size()) - 1);
@@ -952,7 +1001,9 @@ void MainWindow::layoutPlayer(const RECT &inner, PlayerUi &ui,
 
     if (ui.title) {
         const int counterTextW = dc
-            ? measureTextWidth(dc, m_font, L"Шаг 210 из 210") + sx(8)
+            ? measureTextWidth(dc, m_font,
+                               tr(L"Шаг 210 из 210", L"Step 210 of 210"))
+                + sx(8)
             : sx(140);
         const int titleW = std::max<int>(sx(60), right - left - counterTextW - gap);
         MoveWindow(ui.title, left, y, titleW, titleH, TRUE);
@@ -973,14 +1024,16 @@ void MainWindow::layoutPlayer(const RECT &inner, PlayerUi &ui,
     if (dc) {
         const int leftW = std::max(
             sx(75),
-            std::max(measureTextWidth(dc, m_font, L"Назад"),
-                     measureTextWidth(dc, m_font, L"Начать сначала"))
+            std::max(measureTextWidth(dc, m_font, tr(L"Назад", L"Back")),
+                     measureTextWidth(dc, m_font,
+                                      tr(L"Начать сначала", L"Restart")))
                 + sx(24));
         const int nextW = std::max(
             sx(75),
-            std::max({measureTextWidth(dc, m_font, L"Далее"),
-                      measureTextWidth(dc, m_font, L"Завершить"),
-                      measureTextWidth(dc, m_font, L"Готово")})
+            std::max({measureTextWidth(dc, m_font, tr(L"Далее", L"Next")),
+                      measureTextWidth(dc, m_font,
+                                       tr(L"Завершить", L"Finish")),
+                      measureTextWidth(dc, m_font, tr(L"Готово", L"Done"))})
                 + sx(24));
         if (ui.prev) MoveWindow(ui.prev, left, controlsY, leftW, btnH, TRUE);
         if (ui.restart) {
@@ -1104,7 +1157,8 @@ void MainWindow::layoutAboutIndex(const RECT &inner, HDC dc, int fontH,
     const int listTop = y;
     const int btnH = std::max(sx(23), fontH + sx(6));
     const int btnTextW = dc
-        ? measureTextWidth(dc, m_font, L"Открыть статью") : sx(90);
+        ? measureTextWidth(dc, m_font, tr(L"Открыть статью", L"Open article"))
+        : sx(90);
     const int btnW = std::max(sx(75), btnTextW + sx(24));
     const int buttonY = inner.bottom - btnH;
     if (m_aboutOpen) {
@@ -1405,8 +1459,9 @@ void MainWindow::updatePrayerStepView() {
     }
     m_prayerStep = std::clamp(m_prayerStep, 0, total - 1);
     const std::wstring counter =
-        L"Шаг " + std::to_wstring(m_prayerFinished ? total : m_prayerStep + 1)
-        + L" из " + std::to_wstring(total);
+        tr(L"Шаг ", L"Step ")
+        + std::to_wstring(m_prayerFinished ? total : m_prayerStep + 1)
+        + tr(L" из ", L" of ") + std::to_wstring(total);
     setControlText(m_player.counter, counter);
     if (m_player.progress) {
         SendMessageW(m_player.progress, PBM_SETRANGE32, 0, total);
@@ -1421,10 +1476,12 @@ void MainWindow::updatePrayerStepView() {
                  (m_prayerFinished || m_prayerStep > 0) ? TRUE : FALSE);
     EnableWindow(m_player.next, TRUE);
     if (m_prayerFinished) {
-        setControlText(m_player.next, L"Готово");
+        setControlText(m_player.next, tr(L"Готово", L"Done"));
     } else {
         setControlText(m_player.next,
-                       m_prayerStep == total - 1 ? L"Завершить" : L"Далее");
+                       m_prayerStep == total - 1
+                           ? tr(L"Завершить", L"Finish")
+                           : tr(L"Далее", L"Next"));
     }
 }
 
@@ -1432,11 +1489,12 @@ void MainWindow::updateWuduView() {
     const auto &steps = m_guide->taharatSteps();
     const int total = static_cast<int>(steps.size());
     if (total <= 0) return;
-    setControlText(m_wudu.title, L"Омовение (вуду)");
+    setControlText(m_wudu.title, tr(L"Омовение (вуду)", L"Ablution (wudu)"));
     m_wuduStep = std::clamp(m_wuduStep, 0, total - 1);
     const std::wstring counter =
-        L"Шаг " + std::to_wstring(m_wuduFinished ? total : m_wuduStep + 1)
-        + L" из " + std::to_wstring(total);
+        tr(L"Шаг ", L"Step ")
+        + std::to_wstring(m_wuduFinished ? total : m_wuduStep + 1)
+        + tr(L" из ", L" of ") + std::to_wstring(total);
     setControlText(m_wudu.counter, counter);
     if (m_wudu.progress) {
         SendMessageW(m_wudu.progress, PBM_SETRANGE32, 0, total);
@@ -1450,10 +1508,12 @@ void MainWindow::updateWuduView() {
                  (m_wuduFinished || m_wuduStep > 0) ? TRUE : FALSE);
     EnableWindow(m_wudu.next, TRUE);
     if (m_wuduFinished) {
-        setControlText(m_wudu.next, L"Готово");
+        setControlText(m_wudu.next, tr(L"Готово", L"Done"));
     } else {
         setControlText(m_wudu.next,
-                       m_wuduStep == total - 1 ? L"Завершить" : L"Далее");
+                       m_wuduStep == total - 1
+                           ? tr(L"Завершить", L"Finish")
+                           : tr(L"Далее", L"Next"));
     }
 }
 
@@ -1607,13 +1667,14 @@ void MainWindow::refreshWindowTitle() {
         }
         break;
     case PageKind::Wudu:
-        title = L"Омовение (вуду) — Salaat Guide";
+        title = tr(L"Омовение (вуду)", L"Ablution (wudu)")
+            + L" — Salaat Guide";
         break;
     case PageKind::Positions:
-        title = L"Позы намаза — Salaat Guide";
+        title = tr(L"Позы намаза", L"Prayer positions") + L" — Salaat Guide";
         break;
     case PageKind::AboutIndex:
-        title = L"О намазе — Salaat Guide";
+        title = tr(L"О намазе", L"About prayer") + L" — Salaat Guide";
         break;
     case PageKind::Article:
         if (!m_guide->articles().empty()) {
@@ -1625,13 +1686,148 @@ void MainWindow::refreshWindowTitle() {
         }
         break;
     case PageKind::Formulas:
-        title = L"Формулы — Salaat Guide";
+        title = tr(L"Формулы", L"Formulas") + L" — Salaat Guide";
         break;
     case PageKind::Surahs:
-        title = L"Короткие суры — Salaat Guide";
+        title = tr(L"Короткие суры", L"Short surahs") + L" — Salaat Guide";
         break;
     }
     SetWindowTextW(m_hwnd, title.c_str());
+}
+
+HMENU MainWindow::buildMenu() const {
+    HMENU menu = CreateMenu();
+    if (!menu) return nullptr;
+    auto append = [](HMENU parent, UINT flags, UINT_PTR id,
+                     const std::wstring &text) {
+        AppendMenuW(parent, flags, id, text.c_str());
+    };
+    auto addPopup = [](HMENU parent, const std::wstring &title) {
+        HMENU sub = CreatePopupMenu();
+        AppendMenuW(parent, MF_POPUP | MF_STRING,
+                    reinterpret_cast<UINT_PTR>(sub), title.c_str());
+        return sub;
+    };
+
+    HMENU prayer = addPopup(menu, tr(L"&Намаз", L"&Prayer"));
+    append(prayer, MF_STRING, IDM_NAV_OVERVIEW,
+           tr(L"Все &уроки\tCtrl+1", L"All &lessons\tCtrl+1"));
+    append(prayer, MF_SEPARATOR, 0, L"");
+    append(prayer, MF_STRING, IDM_PRAYER_FAJR,
+           tr(L"&Фаджр намаз", L"&Fajr prayer"));
+    append(prayer, MF_STRING, IDM_PRAYER_DHUHR,
+           tr(L"&Зухр намаз", L"&Dhuhr prayer"));
+    append(prayer, MF_STRING, IDM_PRAYER_ASR,
+           tr(L"&Аср намаз", L"&Asr prayer"));
+    append(prayer, MF_STRING, IDM_PRAYER_MAGHRIB,
+           tr(L"&Магриб намаз", L"&Maghrib prayer"));
+    append(prayer, MF_STRING, IDM_PRAYER_ISHA,
+           tr(L"&Иша намаз", L"&Isha prayer"));
+    append(prayer, MF_STRING, IDM_PRAYER_VITIR,
+           tr(L"&Витр намаз", L"&Witr prayer"));
+    append(prayer, MF_SEPARATOR, 0, L"");
+    append(prayer, MF_STRING, IDM_EXIT, tr(L"В&ыход", L"E&xit"));
+
+    HMENU lesson = addPopup(menu, tr(L"&Урок", L"&Lesson"));
+    append(lesson, MF_STRING, IDM_STEP_PREV, tr(L"&Назад", L"&Back"));
+    append(lesson, MF_STRING, IDM_STEP_NEXT, tr(L"&Далее", L"&Next"));
+    append(lesson, MF_STRING, IDM_RESTART,
+           tr(L"Начать &сначала", L"&Restart"));
+
+    HMENU sections = addPopup(menu, tr(L"&Разделы", L"&Sections"));
+    append(sections, MF_STRING, IDM_NAV_WUDU,
+           tr(L"&Омовение (вуду)\tCtrl+2", L"&Ablution (wudu)\tCtrl+2"));
+    append(sections, MF_STRING, IDM_NAV_POSITIONS,
+           tr(L"&Позы намаза\tCtrl+3", L"P&rayer positions\tCtrl+3"));
+    append(sections, MF_STRING, IDM_NAV_ABOUT,
+           tr(L"О &намазе\tCtrl+4", L"A&bout prayer\tCtrl+4"));
+    append(sections, MF_SEPARATOR, 0, L"");
+    append(sections, MF_STRING, IDM_NAV_FORMULAS,
+           tr(L"&Формулы\tCtrl+5", L"&Formulas\tCtrl+5"));
+    append(sections, MF_STRING, IDM_NAV_SURAHS,
+           tr(L"&Короткие суры\tCtrl+6", L"&Short surahs\tCtrl+6"));
+
+    HMENU view = addPopup(menu, tr(L"&Вид", L"&View"));
+    append(view, MF_STRING, IDM_VIEW_ARABIC,
+           tr(L"Показывать &арабский", L"Show &Arabic"));
+    append(view, MF_STRING, IDM_VIEW_TRANSLIT,
+           tr(L"Показывать &транслитерацию", L"Show &transliteration"));
+    append(view, MF_SEPARATOR, 0, L"");
+    append(view, MF_STRING, IDM_TOGGLE_OPEN_LAST,
+           tr(L"&Открывать последнее место", L"&Open last position"));
+    append(view, MF_SEPARATOR, 0, L"");
+    HMENU language = addPopup(view, tr(L"Я&зык", L"&Language"));
+    append(language, MF_STRING, IDM_LANG_RU, L"Русский");
+    append(language, MF_STRING, IDM_LANG_EN, L"English");
+
+    HMENU help = addPopup(menu, tr(L"С&правка", L"&Help"));
+    append(help, MF_STRING, IDM_ABOUT,
+           tr(L"&О программе\tF1", L"&About Salaat Guide\tF1"));
+    return menu;
+}
+
+void MainWindow::applyLocalization() {
+    if (!m_hwnd) return;
+    HMENU fresh = buildMenu();
+    if (fresh) {
+        HMENU old = GetMenu(m_hwnd);
+        SetMenu(m_hwnd, fresh);
+        if (old && old != fresh) DestroyMenu(old);
+        m_menu = fresh;
+        DrawMenuBar(m_hwnd);
+    }
+
+    setControlText(m_overviewTitle, tr(L"Уроки намаза", L"Prayer lessons"));
+    setControlText(m_overviewSubtitle,
+                   tr(L"Выберите намаз, чтобы открыть пошаговый урок.",
+                      L"Select a prayer to open the step-by-step lesson."));
+    setControlText(m_prayerStart, tr(L"Открыть урок", L"Open lesson"));
+    setControlText(m_player.prev, tr(L"Назад", L"Back"));
+    setControlText(m_player.restart,
+                   tr(L"Начать сначала", L"Restart"));
+    setControlText(m_player.next, tr(L"Далее", L"Next"));
+    setControlText(m_wudu.prev, tr(L"Назад", L"Back"));
+    setControlText(m_wudu.restart,
+                   tr(L"Начать сначала", L"Restart"));
+    setControlText(m_wudu.next, tr(L"Далее", L"Next"));
+    setControlText(m_posTitle, tr(L"Позы намаза", L"Prayer positions"));
+    setControlText(
+        m_posSubtitle,
+        tr(L"Выберите позу, чтобы увидеть иллюстрацию и описание.",
+           L"Select a position to see the illustration and description."));
+    setControlText(m_aboutTitleBar, tr(L"О намазе", L"About prayer"));
+    setControlText(m_aboutSubtitle,
+                   tr(L"Выберите тему, чтобы открыть статью.",
+                      L"Select a topic to open the article."));
+    setControlText(m_aboutOpen, tr(L"Открыть статью", L"Open article"));
+    setControlText(m_formTitle, tr(L"Формулы", L"Formulas"));
+    setControlText(
+        m_formSubtitle,
+        tr(L"Такбир, сана, ташаххуд, салават и дуа в одном месте.",
+           L"Takbir, sana, tashahhud, salawat and dua in one place."));
+    setControlText(m_suraTitle, tr(L"Короткие суры", L"Short surahs"));
+    setControlText(m_suraSubtitle,
+                   tr(L"Транслитерация четырёх сур.",
+                      L"Transliteration of four surahs."));
+
+    setListColumnText(m_prayerList, 0, tr(L"Намаз", L"Prayer"));
+    setListColumnText(m_prayerList, 1, tr(L"Ракааты", L"Rakaats"));
+    setListColumnText(m_prayerList, 2, tr(L"Время", L"Time"));
+    setListColumnText(m_aboutList, 0, tr(L"Тема", L"Topic"));
+    setListColumnText(m_aboutList, 1, tr(L"О чём", L"About"));
+
+    if (m_guide) {
+        buildTree();
+        populatePrayerList();
+        populatePositionsList();
+        populateAboutList();
+        updatePrayerStepView();
+        updateWuduView();
+        applyInitialDocuments();
+        syncTreeToPage();
+    }
+    m_playerTextKeys.clear();
+    refreshActivePage();
 }
 
 void MainWindow::updateMenuChecks() {
@@ -1639,6 +1835,8 @@ void MainWindow::updateMenuChecks() {
     const bool openLast = m_settings && m_settings->openLastPosition;
     CheckMenuItem(m_menu, IDM_TOGGLE_OPEN_LAST,
                   MF_BYCOMMAND | (openLast ? MF_CHECKED : MF_UNCHECKED));
+    CheckMenuRadioItem(m_menu, IDM_LANG_RU, IDM_LANG_EN,
+                       uiEnglish() ? IDM_LANG_EN : IDM_LANG_RU, MF_BYCOMMAND);
     if (m_settings) {
         CheckMenuItem(m_menu, IDM_VIEW_ARABIC,
                       MF_BYCOMMAND
@@ -1946,6 +2144,17 @@ void MainWindow::executeCommand(int id) {
         updateMenuChecks();
         saveSettings();
         break;
+    case IDM_LANG_RU:
+    case IDM_LANG_EN: {
+        const std::string code = id == IDM_LANG_EN ? "en" : "ru";
+        if (m_settings->language == code && uiLanguageCode() == code) break;
+        m_settings->language = code;
+        setUiLanguage(code);
+        if (m_guide) m_guide->setContentLanguage(code);
+        saveSettings();
+        applyLocalization();
+        break;
+    }
     case IDM_ABOUT:
         showAboutDialog(m_instance, m_hwnd);
         break;
@@ -1959,8 +2168,9 @@ void MainWindow::saveSettings() {
     std::wstring error;
     if (m_settings->save(m_settingsPath, &error)) return;
     const std::wstring message =
-        L"Не удалось сохранить параметры:\n" + m_settingsPath + L"\n\n"
-        + error;
+        tr(L"Не удалось сохранить параметры:\n",
+           L"Could not save settings:\n")
+        + m_settingsPath + L"\n\n" + error;
     MessageBoxW(m_hwnd, message.c_str(), kWindowTitle,
                 MB_OK | MB_ICONERROR);
 }
@@ -2243,6 +2453,7 @@ LRESULT MainWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
             || (id >= IDM_NAV_OVERVIEW && id <= IDM_NAV_SURAHS)
             || id == IDM_STEP_PREV || id == IDM_STEP_NEXT || id == IDM_RESTART
             || id == IDM_VIEW_ARABIC || id == IDM_VIEW_TRANSLIT
+            || id == IDM_LANG_RU || id == IDM_LANG_EN
             || id == IDM_TOGGLE_OPEN_LAST || id == IDM_ABOUT) {
             executeCommand(id);
             return 0;

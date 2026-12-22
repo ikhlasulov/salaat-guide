@@ -115,6 +115,12 @@ public:
     bool loadFromResources(HMODULE module = nullptr);
     bool loadFromJson(const std::string &json, std::string *error = nullptr);
 
+    // Selects the content locale ("locales"[code]); unknown languages fall
+    // back to Russian / legacy "i18n". Rebuilds localized models in place.
+    void setContentLanguage(const std::string &code);
+    // Effective content language (the requested code when present, else "ru").
+    std::string contentLanguage() const;
+
     const std::vector<PrayerInfo> &prayers() const { return m_prayers; }
     const PrayerInfo *prayer(const std::string &key) const;
     int prayerIndex(const std::string &key) const;
@@ -153,11 +159,16 @@ private:
         std::vector<unsigned char> rgba;
     };
 
+    const Json *localeData(const std::string &code) const;
+    const Json *activeLocale() const;
+    void rebuildLocalizedContent();
+    void parsePrayers();
     void parsePositions();
     void parseArticles();
     void parseTaharat();
 
     Json m_root;
+    std::string m_contentLanguage = "ru";
     std::vector<ImageAsset> m_images;
     std::vector<PrayerInfo> m_prayers;
     std::vector<PositionInfo> m_positions;

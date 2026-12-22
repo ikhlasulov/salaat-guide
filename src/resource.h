@@ -26,6 +26,8 @@
 #define IDM_VIEW_ARABIC 40041
 #define IDM_VIEW_TRANSLIT 40042
 #define IDM_TOGGLE_OPEN_LAST 40040
+#define IDM_LANG_RU 40043
+#define IDM_LANG_EN 40044
 #define IDM_ABOUT 40050
 
 // Main window frame.

@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "guide.h"
+#include "localize.h"
 #include "render.h"
 #include "resource.h"
 #include "settings.h"
@@ -10,6 +11,14 @@
 #include <string>
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
+    const std::wstring dataDir = dataDirectory();
+    const std::wstring settingsPath = dataDir + L"\\settings.json";
+
+    AppSettings settings;
+    settings.load(settingsPath);
+    settings.clamp();
+    setUiLanguage(settings.language);
+
     HANDLE mutex =
         CreateMutexW(nullptr, FALSE, L"Local\\SalaatGuideSingleInstance");
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -28,7 +37,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
             else ShowWindow(existing, SW_SHOW);
             SetForegroundWindow(existing);
         } else {
-            MessageBoxW(nullptr, L"Salaat Guide уже запущен.",
+            MessageBoxW(nullptr,
+                        tr(L"Salaat Guide уже запущен.",
+                           L"Salaat Guide is already running.").c_str(),
                         L"Salaat Guide", MB_OK | MB_ICONINFORMATION);
         }
         CloseHandle(mutex);
@@ -43,35 +54,39 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
 
     if (!loadRichEditLibrary()) {
         MessageBoxW(nullptr,
-                    L"Не удалось загрузить системный компонент RichEdit "
-                    L"(Msftedit.dll / Riched20.dll).\n\n"
-                    L"Установите обновление Windows или переустановите "
-                    L"программу.",
+                    tr(L"Не удалось загрузить системный компонент RichEdit "
+                       L"(Msftedit.dll / Riched20.dll).\n\n"
+                       L"Установите обновление Windows или переустановите "
+                       L"программу.",
+                       L"Could not load the system RichEdit component "
+                       L"(Msftedit.dll / Riched20.dll).\n\n"
+                       L"Install a Windows update or reinstall the program.")
+                        .c_str(),
                     L"Salaat Guide", MB_OK | MB_ICONERROR);
         if (mutex) CloseHandle(mutex);
         return 1;
     }
-
-    const std::wstring dataDir = dataDirectory();
-    const std::wstring settingsPath = dataDir + L"\\settings.json";
-
-    AppSettings settings;
-    settings.load(settingsPath);
-    settings.clamp();
 
     GuideData guide;
     if (!guide.loadFromResources(GetModuleHandleW(nullptr))) {
         MessageBoxW(nullptr,
-                    L"Не удалось загрузить встроенные данные руководства.\n\n"
-                    L"Файл программы повреждён — скачайте его заново.",
+                    tr(L"Не удалось загрузить встроенные данные руководства.\n\n"
+                       L"Файл программы повреждён — скачайте его заново.",
+                       L"Could not load the built-in guide data.\n\n"
+                       L"The program file is damaged — download it again.")
+                        .c_str(),
                     L"Salaat Guide", MB_OK | MB_ICONERROR);
         if (mutex) CloseHandle(mutex);
         return 1;
     }
+    guide.setContentLanguage(settings.language);
 
     MainWindow window(instance, &settings, &guide, settingsPath);
     if (!window.create(showCommand)) {
-        MessageBoxW(nullptr, L"Не удалось создать главное окно программы.",
+        MessageBoxW(nullptr,
+                    tr(L"Не удалось создать главное окно программы.",
+                       L"Could not create the program's main window.")
+                        .c_str(),
                     L"Salaat Guide", MB_OK | MB_ICONERROR);
         if (mutex) CloseHandle(mutex);
         return 1;

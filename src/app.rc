@@ -46,6 +46,12 @@ BEGIN
         MENUITEM "Показывать &транслитерацию", IDM_VIEW_TRANSLIT
         MENUITEM SEPARATOR
         MENUITEM "&Открывать последнее место", IDM_TOGGLE_OPEN_LAST
+        MENUITEM SEPARATOR
+        POPUP "Я&зык"
+        BEGIN
+            MENUITEM "Русский", IDM_LANG_RU
+            MENUITEM "English", IDM_LANG_EN
+        END
     END
     POPUP "С&правка"
     BEGIN

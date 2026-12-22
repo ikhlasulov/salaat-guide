@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pack the guide JSON and illustrations into zlib-compressed resources.
 
-Input:  data/{i18n/ru,prayers/*,steps,quotes,surahs,formulas}.json
+Input:  data/{i18n/*,prayers/*,steps,quotes,surahs,formulas}.json
         data/images/{education,taharat}/*.png
 Output: build/gen/guide.json.z, build/gen/img_NN.z,
         build/gen/data.rc, build/gen/data_ids.h, build/gen/pack-summary.json
@@ -156,7 +156,13 @@ def main() -> int:
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
 
-    ru = read_json(DATA / "i18n" / "ru.json")
+    i18n_dir = DATA / "i18n"
+    locale_files = sorted(i18n_dir.glob("*.json"), key=lambda p: p.stem)
+    locales = {path.stem: read_json(path) for path in locale_files}
+    if "ru" not in locales:
+        print("data/i18n/ru.json is required", file=sys.stderr)
+        return 1
+    ru = locales["ru"]
     steps = read_json(DATA / "steps.json")
     quotes = read_json(DATA / "quotes.json")
     surahs = read_json(DATA / "surahs.json")
@@ -221,6 +227,7 @@ def main() -> int:
     guide = {
         "format": 1,
         "i18n": ru,
+        "locales": locales,
         "steps": steps,
         "quotes": quotes,
         "surahs": surahs,

@@ -1,5 +1,6 @@
 #include "dialogs.h"
 
+#include "localize.h"
 #include "resource.h"
 #include "version.h"
 
@@ -42,6 +43,10 @@ INT_PTR CALLBACK aboutProc(HWND dlg, UINT message, WPARAM wParam,
         ctx = reinterpret_cast<AboutContext *>(lParam);
         SetWindowLongPtrW(dlg, GWLP_USERDATA,
                           reinterpret_cast<LONG_PTR>(ctx));
+        SetWindowTextW(
+            dlg,
+            tr(L"О программе Salaat Guide", L"About Salaat Guide").c_str());
+        SetDlgItemTextW(dlg, IDOK, tr(L"ОК", L"OK").c_str());
         applyDialogIcon(dlg);
         if (HWND icon = GetDlgItem(dlg, IDC_ABOUT_ICON)) {
             HINSTANCE instance = reinterpret_cast<HINSTANCE>(
@@ -56,13 +61,23 @@ INT_PTR CALLBACK aboutProc(HWND dlg, UINT message, WPARAM wParam,
             }
         }
         const std::wstring text =
-            std::wstring(L"Версия ") + APP_VERSION + L"\r\n\r\n"
-            L"Пошаговое руководство по намазу для Windows XP и новее.\r\n\r\n"
-            L"В программе: шесть намазов по шагам с иллюстрациями, "
-            L"малое омовение (вуду), позы намаза, статьи о намазе, "
-            L"произносимые формулы и короткие суры.\r\n\r\n"
-            L"Все данные встроены в программу; интернет не используется.\r\n\r\n"
-            L"Автор: Ikhlasulov. Лицензия: GPL-3.0-or-later.";
+            tr(L"Версия ", L"Version ") + APP_VERSION + L"\r\n\r\n"
+            + tr(L"Пошаговое руководство по намазу для Windows XP и новее.",
+                 L"A step-by-step guide to prayer for Windows XP and later.")
+            + L"\r\n\r\n"
+            + tr(L"В программе: шесть намазов по шагам с иллюстрациями, "
+                 L"малое омовение (вуду), позы намаза, статьи о намазе, "
+                 L"произносимые формулы и короткие суры.",
+                 L"The program includes: six prayers step by step with "
+                 L"illustrations, minor ablution (wudu), prayer positions, "
+                 L"articles about prayer, spoken formulas and short surahs.")
+            + L"\r\n\r\n"
+            + tr(L"Все данные встроены в программу; интернет не используется.",
+                 L"All data is embedded in the program; the internet is not "
+                 L"used.")
+            + L"\r\n\r\n"
+            + tr(L"Автор: Ikhlasulov. Лицензия: GPL-3.0-or-later.",
+                 L"Author: Ikhlasulov. License: GPL-3.0-or-later.");
         SetDlgItemTextW(dlg, IDC_ABOUT_DIALOG_TEXT, text.c_str());
         HFONT baseFont = reinterpret_cast<HFONT>(SendMessageW(
             GetDlgItem(dlg, IDOK), WM_GETFONT, 0, 0));

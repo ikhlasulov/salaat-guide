@@ -137,6 +137,8 @@ private:
     void updatePageVisibility();
     void updateMenuChecks();
     void refreshWindowTitle();
+    HMENU buildMenu() const;
+    void applyLocalization();
 
     void executeCommand(int id);
     void activateOverview();

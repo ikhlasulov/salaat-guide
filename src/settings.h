@@ -8,6 +8,7 @@ struct AppSettings {
     bool openLastPosition = true;
     bool showArabic = true;
     bool showTransliteration = true;
+    std::string language = "ru";
 
     // Last page: overview, prayer, wudu, positions, about, article,
     // formulas or surahs.

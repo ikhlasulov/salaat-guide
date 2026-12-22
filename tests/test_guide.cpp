@@ -1,4 +1,5 @@
 #include "../src/guide.h"
+#include "data_ids.h"
 #include "../src/images.h"
 #include "json.h"
 #include "../src/render.h"
@@ -91,6 +92,7 @@ void testSettings() {
     CHECK(defaults.openLastPosition);
     CHECK(defaults.showArabic);
     CHECK(defaults.showTransliteration);
+    CHECK(defaults.language == "ru");
     CHECK(defaults.lastPage == "overview");
     CHECK(defaults.lastPrayer == "fajr");
     CHECK(defaults.lastPrayerStep == 0);
@@ -107,6 +109,7 @@ void testSettings() {
     s.openLastPosition = false;
     s.showArabic = true;
     s.showTransliteration = false;
+    s.language = "en";
     s.lastPage = "prayer";
     s.lastPrayer = "asr";
     s.lastPrayerStep = 4;
@@ -125,6 +128,8 @@ void testSettings() {
     CHECK(!loaded.openLastPosition);
     CHECK(loaded.showArabic);
     CHECK(!loaded.showTransliteration);
+    CHECK(loaded.language == "en");
+    CHECK(json.get("language").asString() == "en");
     CHECK(loaded.lastPage == "prayer");
     CHECK(loaded.lastPrayer == "asr");
     CHECK(loaded.lastPrayerStep == 4);
@@ -140,11 +145,13 @@ void testSettings() {
         "{\"last_page\":\"bogus\",\"last_prayer\":\"bogus\","
         "\"last_prayer_step\":-5,\"last_wudu_step\":42,"
         "\"last_position\":99,\"last_article\":-3,"
+        "\"language\":\"de\","
         "\"show_arabic\":false,\"show_transliteration\":false,"
         "\"window_w\":10,\"window_h\":10,\"window_x\":1,\"window_y\":2}"),
         loaded);
     CHECK(loaded.showArabic);
     CHECK(!loaded.showTransliteration);
+    CHECK(loaded.language == "ru");
     CHECK(loaded.lastPage == "overview");
     CHECK(loaded.lastPrayer == "fajr");
     CHECK(loaded.lastPrayerStep == 0);
@@ -176,6 +183,7 @@ void testSettings() {
     CHECK(fromDisk.lastPage == "prayer");
     CHECK(fromDisk.showArabic);
     CHECK(!fromDisk.showTransliteration);
+    CHECK(fromDisk.language == "en");
     CHECK(fromDisk.lastPrayer == "asr");
     CHECK(fromDisk.lastPrayerStep == 4);
     CHECK(fromDisk.lastPosition == 3);
@@ -226,6 +234,115 @@ void testTemplates() {
     CHECK(fillTemplate("Намаз {name} ({rakaats})", params) == "Намаз Фаджр ({rakaats})");
     params["rakaats"] = "2";
     CHECK(fillTemplate("Намаз {name} ({rakaats})", params) == "Намаз Фаджр (2)");
+}
+
+void testLocalizedContent() {
+    std::string json;
+    std::string error;
+    CHECK(loadZlibResource(GetModuleHandleW(nullptr), IDR_GUIDE_DATA, json,
+                           &error));
+    Json root = Json::parse(json, &error);
+    CHECK(root.isObject());
+    CHECK(root.get("i18n").isObject());
+    const Json &shippedLocales = root.get("locales");
+    CHECK(shippedLocales.isObject());
+    CHECK(shippedLocales.get("ru").isObject());
+    CHECK(shippedLocales.get("ru").dump(0) == root.get("i18n").dump(0));
+
+    Json locales = shippedLocales;
+    Json en = Json::makeObject();
+    Json namaz = Json::makeObject();
+    namaz.set("fajr_name", "Fajr prayer");
+    namaz.set("fajr_subtitle", "Obligatory morning prayer");
+    en.set("namaz", namaz);
+    Json education = Json::makeObject();
+    education.set("pos_takbir", "Takbir (EN)");
+    education.set("pos_takbir_desc", "Entry into prayer (EN)");
+    en.set("education", education);
+    Json taharat = Json::makeObject();
+    taharat.set("title_full_0", "Intention (EN)");
+    taharat.set("niyat_intro", "Niyyah intro (EN)");
+    en.set("taharat", taharat);
+    locales.set("en", en);
+    root.set("locales", locales);
+
+    GuideData localized;
+    CHECK(localized.loadFromJson(root.dump(0), &error));
+    CHECK(localized.contentLanguage() == "ru");
+    CHECK(localized.prayer("fajr") != nullptr);
+    if (localized.prayer("fajr")) {
+        CHECK(localized.prayer("fajr")->name == "Фаджр намаз");
+    }
+
+    localized.setContentLanguage("en");
+    CHECK(localized.contentLanguage() == "en");
+    CHECK(localized.text("namaz.fajr_name") == "Fajr prayer");
+    CHECK(localized.text("namaz.dhuhr_name") == "Зухр намаз");
+    CHECK(localized.text("taharat.wudu_title") == "Малое омовение (Вуду)");
+    CHECK(localized.text("missing.key", "fallback") == "fallback");
+    CHECK(localized.prayers().size() == 6);
+    CHECK(localized.prayer("fajr") != nullptr);
+    if (localized.prayer("fajr")) {
+        CHECK(localized.prayer("fajr")->name == "Fajr prayer");
+        CHECK(localized.prayer("fajr")->subtitle
+              == "Obligatory morning prayer");
+        CHECK(!localized.prayer("fajr")->steps.empty());
+        if (!localized.prayer("fajr")->steps.empty()) {
+            CHECK(localized.prayer("fajr")->steps[0].label == "Ракаат 1");
+        }
+    }
+    CHECK(localized.prayer("dhuhr") != nullptr);
+    if (localized.prayer("dhuhr")) {
+        CHECK(localized.prayer("dhuhr")->name == "Зухр намаз");
+    }
+    CHECK(localized.positions().size() == 8);
+    if (!localized.positions().empty()) {
+        CHECK(localized.positions()[0].name == "Takbir (EN)");
+        CHECK(localized.positions()[0].description
+              == "Entry into prayer (EN)");
+    }
+    if (localized.positions().size() > 1) {
+        CHECK(localized.positions()[1].name == "Кыям");
+    }
+    CHECK(localized.taharatSteps().size() == 9);
+    if (!localized.taharatSteps().empty()) {
+        CHECK(localized.taharatSteps()[0].title == "Intention (EN)");
+        CHECK(!localized.taharatSteps()[0].messages.empty());
+        if (!localized.taharatSteps()[0].messages.empty()) {
+            CHECK(localized.taharatSteps()[0].messages[0].text
+                  == "Niyyah intro (EN)");
+        }
+    }
+    if (localized.taharatSteps().size() > 1) {
+        CHECK(localized.taharatSteps()[1].title == "Омовение рук");
+    }
+    CHECK(localized.articles().size() == 6);
+    if (!localized.articles().empty()) {
+        CHECK(localized.articles()[0].title == "Что такое намаз?");
+    }
+    int w = 0, h = 0;
+    std::vector<unsigned char> rgba;
+    CHECK(localized.loadImageRgba("education/takbir", w, h, rgba));
+    CHECK(w == 246 && h == 840);
+
+    // A missing locale falls back to Russian entirely.
+    localized.setContentLanguage("de");
+    CHECK(localized.contentLanguage() == "ru");
+    CHECK(localized.text("namaz.fajr_name") == "Фаджр намаз");
+    CHECK(localized.prayer("fajr") != nullptr);
+    if (localized.prayer("fajr")) {
+        CHECK(localized.prayer("fajr")->name == "Фаджр намаз");
+    }
+    if (!localized.positions().empty()) {
+        CHECK(localized.positions()[0].name == "Такбир");
+    }
+    if (!localized.taharatSteps().empty()) {
+        CHECK(localized.taharatSteps()[0].title == "Намерение");
+    }
+
+    localized.setContentLanguage("en");
+    CHECK(localized.text("namaz.fajr_name") == "Fajr prayer");
+    CHECK(localized.text("taharat.wudu_title") == "Малое омовение (Вуду)");
 }
 
 void testGuideData(const GuideData &guide) {
@@ -686,6 +803,7 @@ int main() {
     testUtilAndJson();
     testSettings();
     testTemplates();
+    testLocalizedContent();
 
     GuideData guide;
     std::string error;

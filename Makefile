@@ -12,7 +12,7 @@ BUILD ?= build
 DIST ?= dist
 COMMON_DIR ?= third_party/win32-common
 
-CORE_SRC := src/util.cpp src/settings.cpp src/guide.cpp \
+CORE_SRC := src/util.cpp src/localize.cpp src/settings.cpp src/guide.cpp \
 	src/images.cpp src/render.cpp
 COMMON_SRC := $(COMMON_DIR)/src/json.cpp $(COMMON_DIR)/src/atomic_file.cpp \
 	$(COMMON_DIR)/src/text_util.cpp

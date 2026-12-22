@@ -1,5 +1,6 @@
 #include "render.h"
 
+#include "localize.h"
 #include "util.h"
 
 #include <richedit.h>
@@ -299,13 +300,16 @@ TextDocument buildPrayerDetailDocument(const PrayerInfo &prayer) {
     fact.pt = 10;
     fact.spaceAfter = 3;
     if (!prayer.rakaats.empty()) {
-        b.addParagraph(L"Ракааты: " + wide(prayer.rakaats), fact);
+        b.addParagraph(tr(L"Ракааты: ", L"Rakaats: ") + wide(prayer.rakaats),
+                       fact);
     }
     if (!prayer.duration.empty()) {
-        b.addParagraph(L"Время: " + wide(prayer.duration), fact);
+        b.addParagraph(tr(L"Время: ", L"Time: ") + wide(prayer.duration), fact);
     }
     if (!prayer.instruction.empty()) {
-        b.addParagraph(L"Структура: " + wide(prayer.instruction), fact);
+        b.addParagraph(tr(L"Структура: ", L"Structure: ")
+                           + wide(prayer.instruction),
+                       fact);
     }
     ParagraphStyle body;
     body.pt = 10;
@@ -414,7 +418,7 @@ TextDocument buildPositionDocument(const PositionInfo &position) {
     sub.pt = 9;
     sub.color = 1;
     sub.spaceAfter = 8;
-    b.addParagraph(L"Положение молящегося", sub);
+    b.addParagraph(tr(L"Положение молящегося", L"Prayer position"), sub);
     ParagraphStyle body;
     body.pt = 10;
     body.spaceAfter = 6;

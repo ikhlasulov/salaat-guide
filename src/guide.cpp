@@ -1,6 +1,7 @@
 #include "guide.h"
 
 #include "data_ids.h"
+#include "localize.h"
 #include "util.h"
 
 #include "miniz.h"
@@ -37,6 +38,29 @@ std::string stringOr(const Json &object, const char *key,
                      const std::string &fallback = {}) {
     const Json &value = object.get(key);
     return value.isString() ? value.asString() : fallback;
+}
+
+bool lookupLocaleText(const Json *root, const std::string &key,
+                      std::string &out) {
+    if (!root) return false;
+    const Json *node = root;
+    size_t pos = 0;
+    while (pos <= key.size()) {
+        size_t dot = key.find('.', pos);
+        const std::string part = key.substr(
+            pos, dot == std::string::npos ? std::string::npos : dot - pos);
+        if (!node->isObject()) return false;
+        const Json &child = node->get(part);
+        if (child.isNull()) return false;
+        node = &child;
+        if (dot == std::string::npos) break;
+        pos = dot + 1;
+    }
+    if (!node->isString()) return false;
+    const std::string value = node->asString();
+    if (value.empty()) return false;
+    out = value;
+    return true;
 }
 
 }  // namespace
@@ -260,7 +284,8 @@ std::vector<GuideStep> resolvePrayerSteps(const Json &prayer,
         GuideStep step;
         step.title = stringOr(tmpl, "title");
         step.titleInfo = stringOr(tmpl, "title_info");
-        step.label = "Ракаат " + std::to_string(rakat);
+        step.label =
+            utf8(tr(L"Ракаат ", L"Rakah ")) + std::to_string(rakat);
         const Json &image = tmpl.get("image");
         auto addImageKey = [&step](const std::string &name) {
             const std::string key = imageKeyFor(name);
@@ -345,6 +370,7 @@ bool GuideData::loadFromJson(const std::string &json, std::string *error) {
     m_surahs.clear();
     m_taharat.clear();
     m_root = std::move(root);
+    m_contentLanguage = "ru";
 
     const Json &arabicJson = m_root.get("arabic");
     if (arabicJson.get("quotes").isObject()) {
@@ -391,6 +417,65 @@ bool GuideData::loadFromJson(const std::string &json, std::string *error) {
         if (!formula.code.empty()) m_formulas.push_back(std::move(formula));
     }
 
+    rebuildLocalizedContent();
+
+    if (m_prayers.size() != 6 || m_positions.size() != 8
+        || m_articles.size() != 6 || m_formulas.size() != 19
+        || m_surahs.size() != 4 || m_taharat.size() != 9) {
+        if (error) *error = "unexpected guide data counts";
+        return false;
+    }
+    return true;
+}
+
+const Json *GuideData::localeData(const std::string &code) const {
+    const Json &locales = m_root.get("locales");
+    if (locales.isObject()) {
+        const Json &entry = locales.get(code);
+        if (entry.isObject()) return &entry;
+    }
+    if (code == "ru") {
+        const Json &legacy = m_root.get("i18n");
+        if (legacy.isObject()) return &legacy;
+    }
+    return nullptr;
+}
+
+const Json *GuideData::activeLocale() const {
+    const Json *preferred = localeData(m_contentLanguage);
+    if (preferred) return preferred;
+    return localeData("ru");
+}
+
+void GuideData::setContentLanguage(const std::string &code) {
+    const std::string next = code.empty() ? "ru" : code;
+    if (next == m_contentLanguage) return;
+    m_contentLanguage = next;
+    if (m_root.isObject()) rebuildLocalizedContent();
+}
+
+std::string GuideData::contentLanguage() const {
+    const Json &locales = m_root.get("locales");
+    if (locales.isObject() && locales.get(m_contentLanguage).isObject()) {
+        return m_contentLanguage;
+    }
+    return "ru";
+}
+
+void GuideData::rebuildLocalizedContent() {
+    if (!m_root.isObject() || !m_root.get("prayers").isObject()) return;
+    m_prayers.clear();
+    m_positions.clear();
+    m_articles.clear();
+    m_taharat.clear();
+    parsePrayers();
+    parsePositions();
+    parseArticles();
+    parseTaharat();
+}
+
+void GuideData::parsePrayers() {
+    const Json &arabicJson = m_root.get("arabic");
     const Json &prayersJson = m_root.get("prayers");
     const Json &stepsJson = m_root.get("steps");
     const Json &surahsJson = m_root.get("surahs");
@@ -418,18 +503,6 @@ bool GuideData::loadFromJson(const std::string &json, std::string *error) {
                                         arabicJson);
         m_prayers.push_back(std::move(info));
     }
-
-    parsePositions();
-    parseArticles();
-    parseTaharat();
-
-    if (m_prayers.size() != 6 || m_positions.size() != 8
-        || m_articles.size() != 6 || m_formulas.size() != 19
-        || m_surahs.size() != 4 || m_taharat.size() != 9) {
-        if (error) *error = "unexpected guide data counts";
-        return false;
-    }
-    return true;
 }
 
 void GuideData::parsePositions() {
@@ -454,7 +527,13 @@ void GuideData::parsePositions() {
 }
 
 void GuideData::parseArticles() {
-    const Json &about = m_root.get("i18n").get("about_namaz");
+    const Json *aboutRoot = activeLocale();
+    if (!aboutRoot || !aboutRoot->get("about_namaz").isObject()) {
+        const Json *ru = localeData("ru");
+        if (ru && ru->get("about_namaz").isObject()) aboutRoot = ru;
+    }
+    if (!aboutRoot || !aboutRoot->get("about_namaz").isObject()) return;
+    const Json &about = aboutRoot->get("about_namaz");
     const Json &list = about.get("list");
     const Json &sections = about.get("sections");
     int index = 0;
@@ -476,12 +555,14 @@ void GuideData::parseArticles() {
 }
 
 void GuideData::parseTaharat() {
+    const std::string stepWord = utf8(tr(L"Шаг ", L"Step "));
     GuideStep intention;
-    intention.title = text("taharat.title_full_0", "Намерение");
-    intention.label = text("taharat.step", "Шаг 1");
+    intention.title = text(
+        "taharat.title_full_0", utf8(tr(L"Намерение", L"Intention")));
+    intention.label = text("taharat.step", stepWord + "1");
     // The i18n string is "Шаг #const из 9"; replace the placeholder.
     if (intention.label.find("#const") != std::string::npos) {
-        intention.label = "Шаг 1";
+        intention.label = stepWord + "1";
     }
     intention.imageKeys = {"taharat/step_1"};
     for (const char *key : {"niyat_intro", "niyat_p1", "niyat_p2", "niyat_p3",
@@ -493,9 +574,10 @@ void GuideData::parseTaharat() {
 
     for (int number = 1; number <= 8; ++number) {
         GuideStep step;
-        step.title = text("taharat.title_full_" + std::to_string(number),
-                          "Шаг " + std::to_string(number));
-        step.label = "Шаг " + std::to_string(number + 1);
+        step.title = text(
+            "taharat.title_full_" + std::to_string(number),
+            stepWord + std::to_string(number));
+        step.label = stepWord + std::to_string(number + 1);
         step.imageKeys = {"taharat/step_" + std::to_string(number)};
         const std::string value =
             text("taharat.step_" + std::to_string(number));
@@ -586,20 +668,14 @@ bool GuideData::loadImageRgba(const std::string &key, int &width, int &height,
 
 std::string GuideData::text(const std::string &key,
                             const std::string &fallback) const {
-    const Json *node = &m_root.get("i18n");
-    size_t pos = 0;
-    while (pos <= key.size()) {
-        size_t dot = key.find('.', pos);
-        const std::string part =
-            key.substr(pos, dot == std::string::npos ? std::string::npos : dot - pos);
-        if (!node->isObject()) return fallback;
-        const Json &child = node->get(part);
-        if (child.isNull()) return fallback;
-        node = &child;
-        if (dot == std::string::npos) break;
-        pos = dot + 1;
+    std::string value;
+    const Json *active = activeLocale();
+    if (lookupLocaleText(active, key, value)) return value;
+    if (m_contentLanguage != "ru") {
+        const Json *ru = localeData("ru");
+        if (ru && ru != active && lookupLocaleText(ru, key, value)) {
+            return value;
+        }
     }
-    if (!node->isString()) return fallback;
-    const std::string value = node->asString();
-    return value.empty() ? fallback : value;
+    return fallback;
 }
