@@ -72,17 +72,6 @@ int measureFontHeight(HDC dc, HFONT font) {
     return metrics.tmHeight;
 }
 
-int measureWrappedHeight(HDC dc, HFONT font, const std::wstring &text,
-                         int width) {
-    if (!dc || !font) return 20;
-    HGDIOBJ oldFont = SelectObject(dc, font);
-    RECT rc{0, 0, std::max(1, width), 0};
-    DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &rc,
-              DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
-    SelectObject(dc, oldFont);
-    return std::max(1, static_cast<int>(rc.bottom - rc.top));
-}
-
 void addListColumn(HWND list, int index, const wchar_t *title, int width,
                    int fmt = LVCFMT_LEFT) {
     LVCOLUMNW column{};
@@ -1085,7 +1074,8 @@ void MainWindow::layoutPlayer(const RECT &inner, PlayerUi &ui,
         applyPlayerText(ui, prayerPlayer);
         return;
     }
-    const int paneW = std::clamp(contentW * 32 / 100, sx(190), sx(320));
+    // Illustration and text panes share equal width and full content height.
+    const int paneW = std::max(sx(120), (contentW - gapSide) / 2);
     ShowWindow(ui.image1, SW_SHOW);
     if (images.size() >= 2) {
         ShowWindow(ui.image2, SW_SHOW);
@@ -1108,12 +1098,11 @@ void MainWindow::layoutPlayer(const RECT &inner, PlayerUi &ui,
         setImageBitmap(ui.image1, images[0]);
     }
     const int textX = left + paneW + gapSide;
-    MoveWindow(ui.text, textX, contentTop,
-               std::max<int>(sx(120), right - textX), contentH, TRUE);
+    MoveWindow(ui.text, textX, contentTop, paneW, contentH, TRUE);
     applyPlayerText(ui, prayerPlayer);
 }
 
-void MainWindow::layoutPositions(const RECT &inner, HDC dc, int fontH,
+void MainWindow::layoutPositions(const RECT &inner, int fontH,
                                  int headingH) {
     const int x = inner.left;
     const int w = std::max<int>(sx(100), inner.right - inner.left);
@@ -1129,36 +1118,31 @@ void MainWindow::layoutPositions(const RECT &inner, HDC dc, int fontH,
     const int contentTop = y;
     const int contentBottom = inner.bottom;
     const int contentH = std::max<int>(sx(100), contentBottom - contentTop);
+    const int gap = sx(11);
     const int galleryW =
         std::clamp(w * 32 / 100, sx(190), sx(320));
     if (m_posList) {
         MoveWindow(m_posList, x, contentTop, galleryW, contentH, TRUE);
         ListView_SetIconSpacing(m_posList, sx(92), sx(116));
     }
-    const int dx = x + galleryW + sx(11);
-    const int dw = std::max<int>(sx(160), inner.right - dx);
-    const int sceneW =
-        std::clamp(dw * 38 / 100, sx(170), sx(340));
+    const int dx = x + galleryW + gap;
+    const int availableW = std::max<int>(sx(160), inner.right - dx);
+    // The illustration and the text column always share the same width and
+    // the same full content height, so both scale together with the window.
+    const int panelW = std::max<int>(sx(80), (availableW - gap) / 2);
     if (m_posImage) {
-        MoveWindow(m_posImage, dx, contentTop, sceneW, contentH, TRUE);
+        MoveWindow(m_posImage, dx, contentTop, panelW, contentH, TRUE);
     }
-    const int textX = dx + sceneW + sx(11);
-    const int textW = std::max<int>(sx(120), inner.right - textX);
+    const int textX = dx + panelW + gap;
     const int nameH = headingH + sx(2);
     if (m_posName) {
-        MoveWindow(m_posName, textX, contentTop, textW, nameH, TRUE);
+        MoveWindow(m_posName, textX, contentTop, panelW, nameH, TRUE);
     }
     const int textY = contentTop + nameH + sx(7);
-    int textH = fontH + sx(2);
     if (m_posText) {
-        if (dc) {
-            textH = measureWrappedHeight(dc, m_font, controlText(m_posText),
-                                         textW);
-        }
-        textH = std::clamp(textH, fontH + sx(2),
-                           std::max(fontH + sx(2),
-                                    contentBottom - textY));
-        MoveWindow(m_posText, textX, textY, textW, textH, TRUE);
+        const int textH =
+            std::max<int>(fontH + sx(2), contentBottom - textY);
+        MoveWindow(m_posText, textX, textY, panelW, textH, TRUE);
     }
     if (!m_guide->positions().empty() && m_posImage) {
         const int idx = std::clamp(
@@ -1247,7 +1231,7 @@ void MainWindow::layout() {
                      dc, fontH, headingH);
         break;
     case PageKind::Positions:
-        layoutPositions(inner, dc, fontH, headingH);
+        layoutPositions(inner, fontH, headingH);
         break;
     case PageKind::AboutIndex:
         layoutAboutIndex(inner, dc, fontH, headingH);

@@ -113,7 +113,7 @@ private:
     void layoutPlayer(const RECT &inner, PlayerUi &ui,
                       const std::vector<std::string> &images, bool vertical,
                       bool prayerPlayer, HDC dc, int fontH, int headingH);
-    void layoutPositions(const RECT &inner, HDC dc, int fontH, int headingH);
+    void layoutPositions(const RECT &inner, int fontH, int headingH);
     void layoutAboutIndex(const RECT &inner, HDC dc, int fontH, int headingH);
     void layoutSimplePage(const RECT &inner, HWND title, HWND subtitle,
                           HWND text, HDC dc, int fontH, int headingH);
