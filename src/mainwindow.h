@@ -2,6 +2,7 @@
 
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "dialogs.h"
@@ -254,6 +255,12 @@ private:
 
     bool m_suppressListEvents = false;
 
+    struct CachedPlayerText {
+        TextDocument doc;
+        bool fitted = true;
+    };
+
     std::map<HWND, ImageSlot> m_imageSlots;
     std::map<HWND, std::string> m_playerTextKeys;
+    std::map<std::string, CachedPlayerText> m_playerTextCache;
 };

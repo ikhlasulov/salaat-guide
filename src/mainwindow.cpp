@@ -375,6 +375,8 @@ void MainWindow::onSize(int width, int height) {
     (void)width;
     (void)height;
     m_deferTextFit = true;
+    m_playerTextCache.clear();
+    m_playerTextKeys.clear();
     layout();
     SetTimer(m_hwnd, 2, 180, nullptr);
     RedrawWindow(m_hwnd, nullptr, nullptr,
@@ -976,12 +978,27 @@ void MainWindow::applyPlayerText(PlayerUi &ui, bool prayerPlayer) {
     }
     RECT rc{};
     GetClientRect(ui.text, &rc);
-    key += ":" + std::to_string(rc.right - rc.left) + "x"
+    key = uiLanguageCode() + ":"
+        + (m_guide ? m_guide->contentLanguage() : std::string("ru"))
+        + ":" + key + ":" + std::to_string(rc.right - rc.left) + "x"
         + std::to_string(rc.bottom - rc.top);
     auto it = m_playerTextKeys.find(ui.text);
     if (it != m_playerTextKeys.end() && it->second == key) return;
     if (m_deferTextFit) return;
-    const bool fitted = applyFittedDocument(ui.text, doc, m_systemFace);
+    auto cached = m_playerTextCache.find(key);
+    if (cached != m_playerTextCache.end()) {
+        applyTextDocument(ui.text, cached->second.doc, m_systemFace);
+        ShowScrollBar(ui.text, SB_VERT,
+                      cached->second.fitted ? FALSE : TRUE);
+        m_playerOverflow = !cached->second.fitted;
+        m_playerTextKeys[ui.text] = key;
+        return;
+    }
+    TextDocument fittedDoc;
+    const bool fitted =
+        fitDocumentToWindow(ui.text, doc, m_systemFace, fittedDoc);
+    m_playerTextCache.emplace(
+        key, CachedPlayerText{std::move(fittedDoc), fitted});
     ShowScrollBar(ui.text, SB_VERT, fitted ? FALSE : TRUE);
     m_playerOverflow = !fitted;
     m_playerTextKeys[ui.text] = key;
@@ -1827,6 +1844,7 @@ void MainWindow::applyLocalization() {
         syncTreeToPage();
     }
     m_playerTextKeys.clear();
+    m_playerTextCache.clear();
     refreshActivePage();
 }
 
@@ -2136,6 +2154,8 @@ void MainWindow::executeCommand(int id) {
         saveSettings();
         updateMenuChecks();
         rebuildReferenceDocuments();
+        m_playerTextKeys.clear();
+        m_playerTextCache.clear();
         refreshActivePage();
         break;
     }

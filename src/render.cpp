@@ -140,7 +140,7 @@ void DocumentBuilder::addParagraph(const std::wstring &text,
 }
 
 void applyTextDocument(HWND richEdit, const TextDocument &doc,
-                       const std::wstring &systemFace) {
+                       const std::wstring &systemFace, bool redraw) {
     if (!richEdit) return;
     SendMessageW(richEdit, WM_SETREDRAW, FALSE, 0);
     const LRESULT oldMask = SendMessageW(richEdit, EM_SETEVENTMASK, 0, 0);
@@ -216,9 +216,11 @@ void applyTextDocument(HWND richEdit, const TextDocument &doc,
     CHARRANGE zero{0, 0};
     SendMessageW(richEdit, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&zero));
     SendMessageW(richEdit, EM_SETEVENTMASK, 0, oldMask);
-    SendMessageW(richEdit, WM_SETREDRAW, TRUE, 0);
-    SendMessageW(richEdit, EM_SCROLLCARET, 0, 0);
-    InvalidateRect(richEdit, nullptr, TRUE);
+    if (redraw) {
+        SendMessageW(richEdit, WM_SETREDRAW, TRUE, 0);
+        SendMessageW(richEdit, EM_SCROLLCARET, 0, 0);
+        InvalidateRect(richEdit, nullptr, TRUE);
+    }
 }
 
 TextDocument scaleDocument(const TextDocument &doc, double factor) {
@@ -235,8 +237,10 @@ TextDocument scaleDocument(const TextDocument &doc, double factor) {
     return out;
 }
 
-bool applyFittedDocument(HWND richEdit, const TextDocument &doc,
-                         const std::wstring &systemFace, double minScale) {
+bool fitDocumentToWindow(HWND richEdit, const TextDocument &doc,
+                         const std::wstring &systemFace,
+                         TextDocument &fitted, double minScale) {
+    fitted = doc;
     if (!richEdit) return false;
     auto fits = [richEdit]() {
         const int length =
@@ -256,30 +260,48 @@ bool applyFittedDocument(HWND richEdit, const TextDocument &doc,
     if (minScale > 1.0) minScale = 1.0;
     if (minScale < 0.25) minScale = 0.25;
     double lastApplied = -1.0;
+    TextDocument lastDoc = doc;
+    SendMessageW(richEdit, WM_SETREDRAW, FALSE, 0);
     auto tryFactor = [&](double factor) {
-        applyTextDocument(richEdit, scaleDocument(doc, factor), systemFace);
+        lastDoc = scaleDocument(doc, factor);
+        applyTextDocument(richEdit, lastDoc, systemFace, false);
         lastApplied = factor;
         return fits();
     };
-    if (tryFactor(1.0)) return true;
-    double lo = minScale;
-    double hi = 1.0;
-    double best = -1.0;
-    for (int iteration = 0; iteration < 6; ++iteration) {
-        const double mid = (lo + hi) * 0.5;
-        if (tryFactor(mid)) {
-            best = mid;
-            lo = mid;
+    bool result = false;
+    if (tryFactor(1.0)) {
+        result = true;
+    } else {
+        double lo = minScale;
+        double hi = 1.0;
+        double best = -1.0;
+        for (int iteration = 0; iteration < 6; ++iteration) {
+            const double mid = (lo + hi) * 0.5;
+            if (tryFactor(mid)) {
+                best = mid;
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        if (best > 0.0) {
+            if (lastApplied != best) tryFactor(best);
+            result = true;
         } else {
-            hi = mid;
+            if (lastApplied != minScale) tryFactor(minScale);
+            result = fits();
         }
     }
-    if (best > 0.0) {
-        if (lastApplied != best) tryFactor(best);
-        return true;
-    }
-    if (lastApplied != minScale) tryFactor(minScale);
-    return fits();
+    fitted = std::move(lastDoc);
+    SendMessageW(richEdit, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(richEdit, nullptr, TRUE);
+    return result;
+}
+
+bool applyFittedDocument(HWND richEdit, const TextDocument &doc,
+                         const std::wstring &systemFace, double minScale) {
+    TextDocument fitted;
+    return fitDocumentToWindow(richEdit, doc, systemFace, fitted, minScale);
 }
 
 TextDocument buildPrayerDetailDocument(const PrayerInfo &prayer) {
@@ -352,8 +374,8 @@ TextDocument buildStepDocument(const GuideStep &step, bool showArabic,
                 arabicStyle.arabic = true;
                 arabicStyle.rtl = true;
                 arabicStyle.align = 2;
-                arabicStyle.leftIndent = 8;
-                arabicStyle.rightIndent = 8;
+                arabicStyle.leftIndent = 14;
+                arabicStyle.rightIndent = 14;
                 arabicStyle.spaceBefore = 4;
                 arabicStyle.spaceAfter = showTranslit ? 3 : 8;
                 b.addParagraph(stripGuillemets(wide(message.arabic)),
@@ -451,8 +473,8 @@ TextDocument buildFormulasDocument(const std::vector<FormulaInfo> &formulas,
             arabicStyle.arabic = true;
             arabicStyle.rtl = true;
             arabicStyle.align = 2;
-            arabicStyle.leftIndent = 8;
-            arabicStyle.rightIndent = 8;
+            arabicStyle.leftIndent = 14;
+            arabicStyle.rightIndent = 14;
             arabicStyle.spaceBefore = 4;
             arabicStyle.spaceAfter = 4;
             b.addParagraph(wide(it->second), arabicStyle);
@@ -491,8 +513,8 @@ TextDocument buildSurahsDocument(const std::vector<SurahInfo> &surahs,
             arabicStyle.arabic = true;
             arabicStyle.rtl = true;
             arabicStyle.align = 2;
-            arabicStyle.leftIndent = 8;
-            arabicStyle.rightIndent = 8;
+            arabicStyle.leftIndent = 14;
+            arabicStyle.rightIndent = 14;
             arabicStyle.spaceBefore = 4;
             arabicStyle.spaceAfter = 4;
             b.addParagraph(wide(surah.arabic), arabicStyle);

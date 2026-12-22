@@ -69,10 +69,13 @@ bool loadRichEditLibrary();
 const wchar_t *richEditClassName();
 
 void applyTextDocument(HWND richEdit, const TextDocument &doc,
-                       const std::wstring &systemFace);
+                       const std::wstring &systemFace, bool redraw = true);
 TextDocument scaleDocument(const TextDocument &doc, double factor);
-// Applies the document, shrinking fonts/spacing step by step until all text
-// fits into the visible client area without a scrollbar.
+// Applies the document, shrinking fonts/spacing until all text fits into the
+// visible client area without a scrollbar, and returns the fitted document.
+bool fitDocumentToWindow(HWND richEdit, const TextDocument &doc,
+                         const std::wstring &systemFace,
+                         TextDocument &fitted, double minScale = 0.25);
 bool applyFittedDocument(HWND richEdit, const TextDocument &doc,
                          const std::wstring &systemFace,
                          double minScale = 0.25);
