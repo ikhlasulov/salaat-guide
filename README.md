@@ -83,11 +83,6 @@ follows the system theme, colours and fonts.
 - **Offline and private**: all texts and illustrations are in the executable;
   the application never accesses the network and collects no data.
 
-## Screenshots
-
-| Overview with navigation tree | Step-by-step lesson |
-|---|---|
-| ![Overview](README/screenshot-main.png) | ![Step](README/screenshot-step.png) |
 
 ## Installation
 
@@ -219,7 +214,7 @@ data/                guide JSON sources and illustrations
 build/gen/           generated resource ids and compressed resources
 tests/               test_guide.cpp
 installer/           Inno Setup script for the Windows installer
-README/              logo and interface screenshots
+README/              logo and interface screenshot
 tools/               import_data.py, pack_data.py, make_icon.py
 ```
 
