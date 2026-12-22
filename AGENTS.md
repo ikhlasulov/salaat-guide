@@ -48,7 +48,7 @@ Maktaba (`../maktaba`).
   `src/settings.*`, `src/json.*`, `src/util.*`.
 - UI: `src/mainwindow.*`, `src/dialogs.*`, `src/app.rc`, `src/resource.h`.
 - Тесты: `tests/test_guide.cpp` → `build/test_guide.exe`; ожидается
-  `6715 passed, 0 failed`.
+  `6730 passed, 0 failed`.
 - Smoke-тест `test-wine.sh` пишет скриншоты в `tests/out/` (вне git).
 - Правила интерфейса — в `IMPORTANT.md`: структура «меню → дерево
   содержания слева + серая рабочая область справа», без тулбара, статусбара

@@ -95,7 +95,7 @@ Islamic Library перенесён на Win32 как отдельная полн
 
 ### Установщик
 
-Скачайте `SalaatGuide-1.0.4-setup.exe` со страницы
+Скачайте `SalaatGuide-1.0.5-setup.exe` со страницы
 [Releases](https://github.com/ikhlasulov/salaat-guide/releases) и запустите.
 Стандартный мастер установит приложение для всех пользователей:
 
@@ -108,12 +108,12 @@ Islamic Library перенесён на Win32 как отдельная полн
 
 ### Portable-архив
 
-Скачайте `SalaatGuide-1.0.4-win32.zip` со страницы
+Скачайте `SalaatGuide-1.0.5-win32.zip` со страницы
 [Releases](https://github.com/ikhlasulov/salaat-guide/releases), распакуйте в
 любую папку и запустите `SalaatGuide.exe`:
 
 ```text
-SalaatGuide-1.0.4-win32\
+SalaatGuide-1.0.5-win32\
   SalaatGuide.exe
   LICENSE
   THIRD_PARTY.md
@@ -165,7 +165,7 @@ build/test_guide.exe    — консольный прогон тестов яд�
 ISCC.exe installer\SalaatGuide.iss
 ```
 
-Получается `dist/SalaatGuide-1.0.4-setup.exe`.
+Получается `dist/SalaatGuide-1.0.5-setup.exe`.
 
 ## Тестирование
 
@@ -175,7 +175,7 @@ make test
 ./test-wine.sh
 ```
 
-Ожидаемый результат: `6715 passed, 0 failed`. `./test-wine.sh` запускает те
+Ожидаемый результат: `6730 passed, 0 failed`. `./test-wine.sh` запускает те
 же тесты под Wine и открывает приложение в Wine/Xvfb (с классическим
 оформлением Wine: winecfg → Desktop Integration → No Theme), сохраняя
 скриншоты в `tests/out/` (`app.png`, `step.png`, `step2.png`, `step3.png`,

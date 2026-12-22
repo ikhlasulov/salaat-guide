@@ -182,6 +182,38 @@ void testSettings() {
     CHECK(fromDisk.lastArticle == 2);
     CHECK(fromDisk.windowW == 1200);
     DeleteFileW(path.c_str());
+
+    // Incompatible or damaged configs are recreated with defaults.
+    const std::wstring oldPath = tempPath(L"settings-old.json");
+    CHECK(writeFileAtomicUtf8(
+        oldPath,
+        "{\"layout_version\":2,\"last_page\":\"prayer\","
+        "\"last_prayer\":\"asr\",\"show_arabic\":false,"
+        "\"window_x\":1,\"window_y\":2,\"window_w\":1300,\"window_h\":900}"));
+    AppSettings oldConfig;
+    oldConfig.lastPage = "surahs";
+    CHECK(!oldConfig.load(oldPath));
+    CHECK(oldConfig.lastPage == "overview");
+    CHECK(oldConfig.lastPrayer == "fajr");
+    CHECK(oldConfig.showArabic);
+    CHECK(!oldConfig.windowSaved);
+    std::string rewritten;
+    CHECK(readFileUtf8(oldPath, rewritten));
+    const Json rewrittenJson = Json::parse(rewritten);
+    CHECK(rewrittenJson.isObject());
+    CHECK(rewrittenJson.get("layout_version").asInt() == 3);
+    CHECK(rewrittenJson.get("last_page").asString() == "overview");
+    DeleteFileW(oldPath.c_str());
+
+    const std::wstring brokenPath = tempPath(L"settings-broken.json");
+    CHECK(writeFileAtomicUtf8(brokenPath, "{broken"));
+    AppSettings brokenConfig;
+    brokenConfig.lastPage = "prayer";
+    CHECK(!brokenConfig.load(brokenPath));
+    CHECK(brokenConfig.lastPage == "overview");
+    CHECK(readFileUtf8(brokenPath, rewritten));
+    CHECK(Json::parse(rewritten).get("layout_version").asInt() == 3);
+    DeleteFileW(brokenPath.c_str());
 }
 
 void testTemplates() {

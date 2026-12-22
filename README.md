@@ -93,7 +93,7 @@ follows the system theme, colours and fonts.
 
 ### Installer
 
-Download `SalaatGuide-1.0.4-setup.exe` from
+Download `SalaatGuide-1.0.5-setup.exe` from
 [Releases](https://github.com/ikhlasulov/salaat-guide/releases) and run it.
 The standard wizard installs the application for all users:
 
@@ -106,12 +106,12 @@ and the standard uninstaller (`unins000.exe` / `unins000.dat`).
 
 ### Portable archive
 
-Download `SalaatGuide-1.0.4-win32.zip` from
+Download `SalaatGuide-1.0.5-win32.zip` from
 [Releases](https://github.com/ikhlasulov/salaat-guide/releases), extract it to
 any folder and run `SalaatGuide.exe`:
 
 ```text
-SalaatGuide-1.0.4-win32\
+SalaatGuide-1.0.5-win32\
   SalaatGuide.exe
   LICENSE
   THIRD_PARTY.md
@@ -164,7 +164,7 @@ from `installer/SalaatGuide.iss`:
 ISCC.exe installer\SalaatGuide.iss
 ```
 
-It produces `dist/SalaatGuide-1.0.4-setup.exe`.
+It produces `dist/SalaatGuide-1.0.5-setup.exe`.
 
 ## Testing
 
@@ -174,7 +174,7 @@ make test
 ./test-wine.sh
 ```
 
-Expected result: `6715 passed, 0 failed`. `./test-wine.sh` runs the same tests
+Expected result: `6730 passed, 0 failed`. `./test-wine.sh` runs the same tests
 under Wine and launches the application in Wine/Xvfb (with the classic Wine
 appearance: winecfg → Desktop Integration → No Theme), writing screenshots to
 `tests/out/` (`app.png`, `step.png`, `step2.png`, `step3.png`, `jalsa.png`,
