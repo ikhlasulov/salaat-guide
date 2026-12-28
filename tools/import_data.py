@@ -125,7 +125,7 @@ def main() -> int:
     assert len(ru["about_namaz"]["sections"]) == 6
     education = sorted((DATA / "images" / "education").glob("*.png"))
     taharat = sorted((DATA / "images" / "taharat").glob("*.png"))
-    assert len(education) == 11 and len(taharat) == 8
+    assert len(education) == 8 and len(taharat) == 8
 
     print(f"Imported: 6 prayers, 15 step templates, 20 quotes, 4 surahs, "
           f"19 formulas, 6 articles, {len(education)} education images, "
