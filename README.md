@@ -59,6 +59,9 @@ follows the system theme, colours and fonts.
   diacritics (Quran.com imlaei text, Sunnah.com hadith pages, Hisn al-Muslim)
   and transliteration can be toggled independently in `Вид`; at least one
   layer always stays on.
+- **Optional explanations** — step explanations can be turned off in
+  `Вид → Показывать пояснения`; recitation formulas and quotes stay visible,
+  leaving only what is pronounced in the prayer.
 - **Ablution (wudu / taharat)** — all nine steps from intention to washing the
   feet, with illustrations and a progress bar.
 - **Prayer positions** — a gallery of eight positions with the original
@@ -130,6 +133,7 @@ test runs.
 | `F1` | About the program |
 | `Ctrl+1` … `Ctrl+6` | Switch sections: Намаз, Омовение, Позы намаза, О намазе, Формулы, Короткие суры |
 | `Вид → Показывать арабский` / `Показывать транслитерацию` | Toggle the Arabic original and/or transliteration layers |
+| `Вид → Показывать пояснения` | Toggle explanations in prayer and ablution steps |
 | `Tab` / `Shift+Tab` | Move focus between controls |
 | Double-click | Open the selected prayer lesson |
 
@@ -169,7 +173,7 @@ make test
 ./test-wine.sh
 ```
 
-Expected result: `6779 passed, 0 failed`. `./test-wine.sh` runs the same tests
+Expected result: `6785 passed, 0 failed`. `./test-wine.sh` runs the same tests
 under Wine and launches the application in Wine/Xvfb (with the classic Wine
 appearance: winecfg → Desktop Integration → No Theme), writing screenshots to
 `tests/out/` (`app.png`, `step.png`, `step2.png`, `step3.png`, `jalsa.png`,
@@ -180,8 +184,8 @@ appearance: winecfg → Desktop Integration → No Theme), writing screenshots t
 ## Data
 
 - `%APPDATA%\SalaatGuide\settings.json` — window placement, active section,
-  last prayer/step, last ablution step, Arabic/transliteration layers and the
-  “open last position” option.
+  last prayer/step, last ablution step, Arabic/transliteration layers,
+  explanations visibility and the “open last position” option.
 - `SALAAT_GUIDE_DATA_DIR` — optional override for portable or test runs.
 - Files are written atomically: a temporary file, `FlushFileBuffers`, then
   `MoveFileEx(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)`.

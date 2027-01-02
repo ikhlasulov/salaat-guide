@@ -61,6 +61,7 @@ Json settingsToJson(const AppSettings &s) {
     root.set("open_last_position", s.openLastPosition);
     root.set("show_arabic", s.showArabic);
     root.set("show_transliteration", s.showTransliteration);
+    root.set("show_explanations", s.showExplanations);
     root.set("language", s.language);
     root.set("last_page", s.lastPage);
     root.set("last_prayer", s.lastPrayer);
@@ -87,6 +88,8 @@ void settingsFromJson(const Json &root, AppSettings &s) {
         s.showArabic = root.get("show_arabic").asBool();
     if (root.get("show_transliteration").isBool())
         s.showTransliteration = root.get("show_transliteration").asBool();
+    if (root.get("show_explanations").isBool())
+        s.showExplanations = root.get("show_explanations").asBool();
     if (root.get("language").isString()) {
         s.language = root.get("language").asString() == "en" ? "en" : "ru";
     }

@@ -345,7 +345,7 @@ TextDocument buildPrayerDetailDocument(const PrayerInfo &prayer) {
 }
 
 TextDocument buildStepDocument(const GuideStep &step, bool showArabic,
-                               bool showTranslit) {
+                               bool showTranslit, bool showExplanations) {
     DocumentBuilder b;
     if (!step.label.empty()) {
         ParagraphStyle label;
@@ -368,6 +368,7 @@ TextDocument buildStepDocument(const GuideStep &step, bool showArabic,
         b.addParagraph(wide(step.titleInfo), info);
     }
     for (const GuideMessage &message : step.messages) {
+        if (!showExplanations && message.type != 2) continue;
         if (message.type == 2 && !message.arabic.empty()) {
             if (showArabic) {
                 ParagraphStyle arabicStyle;

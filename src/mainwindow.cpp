@@ -932,6 +932,8 @@ void MainWindow::applyPlayerText(PlayerUi &ui, bool prayerPlayer) {
     if (!ui.text) return;
     const bool showArabic = m_settings ? m_settings->showArabic : true;
     const bool showTranslit = m_settings ? m_settings->showTransliteration : true;
+    const bool showExplanations =
+        m_settings ? m_settings->showExplanations : true;
     const bool showAr = showArabic || !showTranslit;
     TextDocument doc;
     std::string key;
@@ -942,7 +944,8 @@ void MainWindow::applyPlayerText(PlayerUi &ui, bool prayerPlayer) {
             m_prayerSelected, 0, static_cast<int>(prayers.size()) - 1);
         const PrayerInfo &prayer = prayers[static_cast<size_t>(idx)];
         key = std::string("p:") + std::to_string(idx) + ":"
-            + (showAr ? "a1" : "a0") + (showTranslit ? "t1" : "t0");
+            + (showAr ? "a1" : "a0") + (showTranslit ? "t1" : "t0")
+            + (showExplanations ? "e1" : "e0");
         if (m_prayerFinished) {
             key += ":fin";
             doc = buildFinishDocument(m_guide->text(
@@ -953,7 +956,7 @@ void MainWindow::applyPlayerText(PlayerUi &ui, bool prayerPlayer) {
                 m_prayerStep, 0, static_cast<int>(prayer.steps.size()) - 1);
             key += ":s" + std::to_string(step);
             doc = buildStepDocument(prayer.steps[static_cast<size_t>(step)],
-                                    showAr, showTranslit);
+                                    showAr, showTranslit, showExplanations);
         } else {
             key += ":empty";
             doc = buildFinishDocument(
@@ -963,7 +966,8 @@ void MainWindow::applyPlayerText(PlayerUi &ui, bool prayerPlayer) {
         const auto &steps = m_guide->taharatSteps();
         if (steps.empty()) return;
         key = std::string("w:")
-            + (showAr ? "a1" : "a0") + (showTranslit ? "t1" : "t0");
+            + (showAr ? "a1" : "a0") + (showTranslit ? "t1" : "t0")
+            + (showExplanations ? "e1" : "e0");
         if (m_wuduFinished) {
             key += ":fin";
             doc = buildFinishDocument(
@@ -973,7 +977,7 @@ void MainWindow::applyPlayerText(PlayerUi &ui, bool prayerPlayer) {
                 m_wuduStep, 0, static_cast<int>(steps.size()) - 1);
             key += ":s" + std::to_string(step);
             doc = buildStepDocument(steps[static_cast<size_t>(step)], showAr,
-                                    showTranslit);
+                                    showTranslit, showExplanations);
         }
     }
     RECT rc{};
@@ -1764,6 +1768,8 @@ HMENU MainWindow::buildMenu() const {
            tr(L"Показывать &арабский", L"Show &Arabic"));
     append(view, MF_STRING, IDM_VIEW_TRANSLIT,
            tr(L"Показывать &транслитерацию", L"Show &transliteration"));
+    append(view, MF_STRING, IDM_VIEW_EXPLANATIONS,
+           tr(L"Показывать &пояснения", L"Show &explanations"));
     append(view, MF_SEPARATOR, 0, L"");
     append(view, MF_STRING, IDM_TOGGLE_OPEN_LAST,
            tr(L"&Открывать последнее место", L"&Open last position"));
@@ -1858,6 +1864,10 @@ void MainWindow::updateMenuChecks() {
                       MF_BYCOMMAND
                           | (m_settings->showTransliteration ? MF_CHECKED
                                                              : MF_UNCHECKED));
+        CheckMenuItem(m_menu, IDM_VIEW_EXPLANATIONS,
+                      MF_BYCOMMAND
+                          | (m_settings->showExplanations ? MF_CHECKED
+                                                          : MF_UNCHECKED));
     }
     bool prev = false;
     bool next = false;
@@ -2156,6 +2166,14 @@ void MainWindow::executeCommand(int id) {
         refreshActivePage();
         break;
     }
+    case IDM_VIEW_EXPLANATIONS:
+        m_settings->showExplanations = !m_settings->showExplanations;
+        saveSettings();
+        updateMenuChecks();
+        m_playerTextKeys.clear();
+        m_playerTextCache.clear();
+        refreshActivePage();
+        break;
     case IDM_TOGGLE_OPEN_LAST:
         m_settings->openLastPosition = !m_settings->openLastPosition;
         updateMenuChecks();
@@ -2487,6 +2505,7 @@ LRESULT MainWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
             || (id >= IDM_NAV_OVERVIEW && id <= IDM_NAV_SURAHS)
             || id == IDM_STEP_PREV || id == IDM_STEP_NEXT || id == IDM_RESTART
             || id == IDM_VIEW_ARABIC || id == IDM_VIEW_TRANSLIT
+            || id == IDM_VIEW_EXPLANATIONS
             || id == IDM_LANG_RU || id == IDM_LANG_EN
             || id == IDM_TOGGLE_OPEN_LAST || id == IDM_ABOUT) {
             executeCommand(id);

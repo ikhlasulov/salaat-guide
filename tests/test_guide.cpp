@@ -92,6 +92,7 @@ void testSettings() {
     CHECK(defaults.openLastPosition);
     CHECK(defaults.showArabic);
     CHECK(defaults.showTransliteration);
+    CHECK(defaults.showExplanations);
     CHECK(defaults.language == "ru");
     CHECK(defaults.lastPage == "overview");
     CHECK(defaults.lastPrayer == "fajr");
@@ -109,6 +110,7 @@ void testSettings() {
     s.openLastPosition = false;
     s.showArabic = true;
     s.showTransliteration = false;
+    s.showExplanations = false;
     s.language = "en";
     s.lastPage = "prayer";
     s.lastPrayer = "asr";
@@ -128,6 +130,7 @@ void testSettings() {
     CHECK(!loaded.openLastPosition);
     CHECK(loaded.showArabic);
     CHECK(!loaded.showTransliteration);
+    CHECK(!loaded.showExplanations);
     CHECK(loaded.language == "en");
     CHECK(json.get("language").asString() == "en");
     CHECK(loaded.lastPage == "prayer");
@@ -183,6 +186,7 @@ void testSettings() {
     CHECK(fromDisk.lastPage == "prayer");
     CHECK(fromDisk.showArabic);
     CHECK(!fromDisk.showTransliteration);
+    CHECK(!fromDisk.showExplanations);
     CHECK(fromDisk.language == "en");
     CHECK(fromDisk.lastPrayer == "asr");
     CHECK(fromDisk.lastPrayerStep == 4);
@@ -745,6 +749,15 @@ void testRender(const GuideData &guide) {
         TextDocument translitOnly = buildStepDocument(fajr->steps[1], false, true);
         CHECK(translitOnly.text.find(L"Аллаху Акбар") != std::wstring::npos);
         CHECK(translitOnly.text.find(L"اللَّهُ أَكْبَرُ") == std::wstring::npos);
+        // Explanations are optional; recitations always stay visible.
+        CHECK(step.text.find(L"совершается в сердце")
+              != std::wstring::npos);
+        TextDocument noExplanations =
+            buildStepDocument(fajr->steps[0], true, true, false);
+        CHECK(noExplanations.text.find(L"Я намереваюсь совершить")
+              != std::wstring::npos);
+        CHECK(noExplanations.text.find(L"совершается в сердце")
+              == std::wstring::npos);
         // The Russian intention quote stays visible in both modes.
         TextDocument niyatOnly = buildStepDocument(fajr->steps[0], true, false);
         CHECK(niyatOnly.text.find(L"Я намереваюсь совершить") != std::wstring::npos);

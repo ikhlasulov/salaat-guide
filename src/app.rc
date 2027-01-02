@@ -44,6 +44,7 @@ BEGIN
     BEGIN
         MENUITEM "Показывать &арабский", IDM_VIEW_ARABIC
         MENUITEM "Показывать &транслитерацию", IDM_VIEW_TRANSLIT
+        MENUITEM "Показывать &пояснения", IDM_VIEW_EXPLANATIONS
         MENUITEM SEPARATOR
         MENUITEM "&Открывать последнее место", IDM_TOGGLE_OPEN_LAST
         MENUITEM SEPARATOR

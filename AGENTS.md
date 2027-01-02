@@ -42,13 +42,15 @@ Maktaba (`../maktaba`).
   `src/render.cpp` уменьшает кегль до вписывания, полоса прокрутки скрыта.
 - Слои «арабский» и «транслитерация» переключаются в меню `Вид` (хотя бы
   один всегда включён), настройки — `show_arabic`, `show_transliteration`.
+  Пояснения к шагам скрываются пунктом `Вид → Показывать пояснения`
+  (`show_explanations`, по умолчанию включены).
 - `tools/pack_data.py` собирает `build/gen/*` (zlib-ресурсы и `data.rc`).
 - Ядро: `src/guide.*` (данные, разрешение шагов), `src/render.*` (документы
   RichEdit), `src/images.*` (масштабирование и альфа-композиция иллюстраций),
   `src/settings.*`, `src/json.*`, `src/util.*`.
 - UI: `src/mainwindow.*`, `src/dialogs.*`, `src/app.rc`, `src/resource.h`.
 - Тесты: `tests/test_guide.cpp` → `build/test_guide.exe`; ожидается
-  `6779 passed, 0 failed`.
+  `6785 passed, 0 failed`.
 - Smoke-тест `test-wine.sh` пишет скриншоты в `tests/out/` (вне git).
 - Правила интерфейса — в `IMPORTANT.md`: структура «меню → дерево
   содержания слева + серая рабочая область справа», без тулбара, статусбара

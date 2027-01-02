@@ -83,7 +83,8 @@ bool applyFittedDocument(HWND richEdit, const TextDocument &doc,
 // Document builders for every view of the guide.
 TextDocument buildPrayerDetailDocument(const PrayerInfo &prayer);
 TextDocument buildStepDocument(const GuideStep &step, bool showArabic,
-                               bool showTranslit);
+                               bool showTranslit,
+                               bool showExplanations = true);
 TextDocument buildFinishDocument(const std::string &finishText);
 TextDocument buildPositionDocument(const PositionInfo &position);
 TextDocument buildArticleDocument(const ArticleInfo &article);
